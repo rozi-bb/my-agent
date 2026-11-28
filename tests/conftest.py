@@ -16,7 +16,9 @@ HAS_LLM_KEY = bool(os.getenv("DEEPSEEK_API_KEY"))
 
 # Unit test tidak memanggil API, tapi ChatDeepSeek menolak dibuat tanpa key.
 # Nilai palsu ini hanya supaya agent.py bisa di-import; bukan key sungguhan.
-os.environ.setdefault("DEEPSEEK_API_KEY", "dummy-untuk-unit-test")
+# Tidak pakai setdefault: baris `DEEPSEEK_API_KEY=` kosong di .env tetap dianggap "ada".
+if not HAS_LLM_KEY:
+    os.environ["DEEPSEEK_API_KEY"] = "dummy-untuk-unit-test"
 
 
 def pytest_collection_modifyitems(

@@ -1,0 +1,43 @@
+[project]
+name = "my-agent"
+version = "0.1.0"
+description = "Asisten serba bisa ala Claude Code, dibangun dengan Deep Agents (create_deep_agent)."
+readme = "README.md"
+requires-python = ">=3.11,<3.15"
+dependencies = [
+    "deepagents>=0.7.8",
+    "langchain-deepseek>=1.2.0",
+    "langgraph>=1.2.11",
+    "langsmith>=0.11.1",
+    "python-dotenv>=1.2.3",
+]
+
+[dependency-groups]
+dev = [
+    "anyio>=4.14.2",
+    "langgraph-cli[inmem]>=0.4.31",
+    "pytest>=9.1.1",
+    "ruff>=0.16.4",
+]
+
+[tool.uv]
+# Struktur ala MA: modul ada di root (agent.py), bukan paket di src/.
+# Project tidak di-install sebagai paket; `langgraph dev` memuat ./agent.py langsung.
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-m 'not integration'"
+markers = [
+    "integration: memanggil API asli (LLM, web search). Butuh key di .env dan memakai token.",
+]
+# Warning dari dalam library (bukan kode kita), supaya output test tetap bersih.
+filterwarnings = ["ignore::DeprecationWarning:langsmith.*"]
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+ignore = ["E501"]

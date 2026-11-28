@@ -1,0 +1,22 @@
+# Secret: JANGAN di-commit
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Tools
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.langgraph_api/
+
+# OS / editor
+.DS_Store
+.claude/settings.local.json

@@ -26,8 +26,9 @@ from evals.dataset import ANY_TOOL
 class AgentOutputs(TypedDict, total=False):
     answer: str
     tools: list[str]
-    files: dict[str, str]
-    interrupted: bool
+    files: dict[str, str]  # workspace + isi /memories/ milik user run ini
+    interrupted: bool  # run pertama berhenti minta izin user
+    followup_answer: str  # jawaban di thread baru (kasus memory)
 
 
 class CheckResult(TypedDict):
@@ -120,12 +121,31 @@ def check_answer(outputs: AgentOutputs, expected: dict[str, Any]) -> CheckResult
 def check_approval(
     outputs: AgentOutputs, expected: dict[str, Any]
 ) -> CheckResult | None:
-    if not expected.get("needs_approval"):
+    interrupted = bool(outputs.get("interrupted"))
+    if expected.get("needs_approval"):
+        problems = [] if interrupted else ["tidak berhenti minta izin user"]
+        return _result("izin", problems, "minta izin user")
+    if interrupted:
+        # Mis. menyimpan memory padahal user tidak minta diingat (PRD #8).
+        return _result("izin", ["minta izin padahal kasus ini tidak butuh"], "")
+    return None
+
+
+BULLET_LINE = re.compile(r"^\s*[-*•]\s+\S", re.MULTILINE)
+
+
+def check_followup(
+    outputs: AgentOutputs, expected: dict[str, Any]
+) -> CheckResult | None:
+    """Thread baru harus menerapkan preferensi yang disimpan di thread sebelumnya."""
+    need = expected.get("followup_min_bullets")
+    if not need:
         return None
-    ok = bool(outputs.get("interrupted"))
-    return _result(
-        "izin", [] if ok else ["tidak berhenti minta izin user"], "minta izin user"
+    found = len(BULLET_LINE.findall(outputs.get("followup_answer") or ""))
+    problems = (
+        [] if found >= need else [f"thread baru cuma {found} bullet (min {need})"]
     )
+    return _result("ingat", problems, f"thread baru pakai {found} bullet")
 
 
 FORMAL_PRONOUNS = re.compile(r"\b(saya|anda)\b", re.IGNORECASE)
@@ -152,6 +172,7 @@ CHECKS = (
     check_file,
     check_answer,
     check_approval,
+    check_followup,
     check_pronoun,
 )
 

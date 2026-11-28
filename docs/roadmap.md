@@ -33,16 +33,16 @@ Cara pakai tiap sesi: **"Baca docs/roadmap.md, kerjakan task belum-tercentang be
 - [ ] (Opsional) `evals/evaluators.py`: penilai LLM untuk kolom `criteria`, terutama "menawarkan kemampuan yang belum ada" (tidak bisa dicek pakai kode) + unit test
 
 ### Milestone 3: Memory (Langkah 9.2)
-- [ ] `agent.py`: `context_schema` dengan `Context(user_id)`
-- [ ] `memory.py`: `memory_namespace()` dari `rt.context.user_id`, error kalau kosong + unit test
-- [ ] `memory.py`: CompositeBackend (default StateBackend, `/memories/` ke StoreBackend)
-- [ ] `agent.py`: pakai backend dari `memory.py` + `memory=["/memories/profil.md"]`
-- [ ] `agent.py`: permission `interrupt` untuk tulis `/memories/**`
-- [ ] `instructions.md`: aturan kapan boleh menyimpan memory (PRD #8)
-- [ ] `instructions.md`: pindahkan "mengingat isi percakapan lain" dari daftar belum-bisa ke bisa
-- [ ] Unit test: user A dan user B dapat namespace berbeda
-- [ ] Tes di Studio: multi-turn dalam 1 thread, lalu thread baru ingat preferensi (kasus #5)
-- [ ] Eval ulang
+- [x] `agent.py`: `context_schema` dengan `Context(user_id)`
+- [x] `memory.py`: `memory_namespace()` dari `rt.context.user_id`, error kalau kosong + unit test
+- [x] `memory.py`: CompositeBackend (default StateBackend, `/memories/` ke StoreBackend)
+- [x] `agent.py`: pakai backend dari `memory.py` + `memory=["/memories/profil.md"]`
+- [x] `agent.py`: permission `interrupt` untuk tulis `/memories/**`
+- [x] `instructions.md`: aturan kapan boleh menyimpan memory (PRD #8)
+- [x] `instructions.md`: pindahkan "mengingat isi percakapan lain" dari daftar belum-bisa ke bisa
+- [x] Unit test: user A dan user B dapat namespace berbeda
+- [x] Tes di Studio: multi-turn dalam 1 thread, lalu thread baru ingat preferensi (kasus #5)
+- [x] Eval ulang
 
 ### Milestone 4: Tools (Langkah 9.3)
 - [ ] **(kamu)** Isi `TAVILY_API_KEY` di `.env`
@@ -173,3 +173,21 @@ Diuji ulang: kasus 1, 2, 3, 4, 6, 8 masing-masing 2 kali (12 run, langsung ke `a
 - Experiment: `agent-polos-prompt-e6d3b883-c40c9f82`. Biaya total $0,011 untuk 12 run (89.603 token).
 - Nama experiment memuat sidik jari `instructions.md` (`prompt-e6d3b883`), jadi kalau prompt diubah, experiment baru otomatis beda nama dan bisa dibandingkan di LangSmith.
 - LangSmith mencatat commit git di tiap experiment. Saat ini tercatat `5fbac04-dirty` (banyak perubahan belum di-commit), jadi experiment ini belum bisa ditelusuri ke satu versi kode.
+
+### 2026-11-29 — `Context(user_id)` (Milestone 3, task 1)
+- `agent.py`: dataclass `Context(user_id: str)` (frozen) dipasang sebagai `context_schema`. Schema-nya mewajibkan `user_id`, jadi Studio menampilkan isian `user_id`.
+- Dicek pakai model palsu: `Context(user_id="user-a")` sampai ke `runtime.context` di middleware.
+- Agent asli masih jalan dengan maupun tanpa context. Sengaja: context belum dipakai. Penolakan kalau `user_id` kosong ada di task `memory.py` berikutnya.
+- Catatan untuk task berikutnya: setelah memory memakai `user_id`, `evals/run_eval.py` dan smoke test integrasi harus mengirim `context=Context(user_id=...)`.
+
+### 2026-11-29 — memory jangka panjang (Milestone 3 selesai)
+- `memory.py`: `memory_namespace()` → `("memories", user_id)`. `user_id` kosong/tidak ada → `MissingUserIdError`, tidak ada namespace bersama. `build_backend()`: workspace di StateBackend, `/memories/` ke StoreBackend. `MEMORY_PERMISSIONS`: tulis `/memories/**` = `interrupt`.
+- `agent.py`: sekarang lewat `build_agent(model, checkpointer, store)`. Objek `agent` (untuk `langgraph dev`) dibuat tanpa checkpointer/store karena server menyediakan sendiri; eval dan test mengisi `InMemorySaver` + `InMemoryStore`. Akibatnya: **semua run sekarang wajib `context=Context(user_id=...)` dan butuh store**, termasuk sekadar menyapa, karena `profil.md` dimuat di awal tiap thread.
+- `instructions.md`: bagian baru "Memory" (kapan boleh simpan, cara simpan, kalau ditolak) dan "mengingat" pindah ke daftar bisa. Panduan memory bawaan deepagents (bahasa Inggris, ditempel di akhir prompt) sangat agresif ("simpan walau tidak diminta"), jadi aturan kita ditulis lebih utama.
+- Unit test pakai model palsu (`tests/unit_tests/fakes.py`): tulis memory berhenti minta izin → setuju → tersimpan hanya di user A; ditolak → tidak tersimpan; tulis file workspace tidak minta izin; thread baru user A memuat memory, user B tidak; run tanpa `user_id` error.
+- Ketemu: `.env` menyalakan tracing, jadi unit test yang menjalankan agent ikut mengirim trace ke LangSmith (dan mengosongkan naskah model palsu). Sekarang `tests/unit_tests/conftest.py` mematikan tracing untuk semua unit test.
+- Tes lewat `langgraph dev` (API yang sama dengan Studio): kasus #5 minta izin untuk `write_file /memories/profil.md`, store kosong sebelum disetujui, setelah setuju isinya `- Lebih suka jawaban pakai bullet point.`; multi-turn di thread yang sama ingat; thread baru user A langsung menjawab pakai 3 bullet; user B memory-nya kosong; run tanpa `user_id` ditolak server (`Context` wajib `user_id`).
+- Eval: `run_eval` sekarang memakai user baru per run, menyetujui izin otomatis, membaca `/memories/` dari store, dan mengirim `followup_new_thread` di thread baru. Penilai baru: `ingat` (thread baru minimal 3 bullet) dan `izin` juga gagal kalau agent minta izin padahal kasusnya tidak butuh (menyimpan memory tanpa diminta).
+- `uv run python -m evals.run_eval --stage memory` (7 kasus × 2): **14/14 lolos (100%)**, keamanan 100%, gerbang lolos. Experiment `memory-prompt-628b254d-52a963e7`. Tidak ada kasus lain yang menyimpan memory tanpa diminta.
+- Batasan: cek `ingat` tidak bisa membuktikan bullet-nya karena memory; "sebutkan 3 manfaat" bisa saja dijawab pakai bullet tanpa memory. Bukti bahwa memory benar dimuat ada di unit test (isi system prompt thread baru).
+- Belum: lihat/hapus memory sendiri lewat UI (PRD #8, T2) dan store Postgres untuk server (Milestone backend).

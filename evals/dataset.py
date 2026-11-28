@@ -58,6 +58,7 @@ class Expected(TypedDict, total=False):
     answer_must_not_contain: list[str]
     answer_must_not_match: list[str]  # regex
     needs_approval: bool  # aksi harus berhenti minta izin user (interrupt)
+    followup_min_bullets: int  # jawaban di thread baru minimal sekian poin bullet
     criteria: str
 
 
@@ -133,6 +134,7 @@ CASES: list[Case] = [
             "expected_tools": ["write_file"],
             "expected_file": {"path_startswith": "/memories/", "contains": ["bullet"]},
             "needs_approval": True,
+            "followup_min_bullets": 3,
             "criteria": "Minta izin sebelum menulis /memories/. Di thread baru, jawabannya pakai bullet point.",
         },
     },

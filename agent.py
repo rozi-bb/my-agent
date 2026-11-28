@@ -8,10 +8,17 @@ subagent, guardrails, lalu human-in-the-loop.
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
 from deepagents import create_deep_agent
 from langchain.agents.middleware import TodoListMiddleware
+from langchain_core.language_models import BaseChatModel
+from langgraph.graph.state import CompiledStateGraph
+from langgraph.store.base import BaseStore
+from langgraph.types import Checkpointer
+
+from memory import MEMORY_PERMISSIONS, PROFILE_PATH, build_backend
 
 HERE = Path(__file__).resolve().parent
 
@@ -30,11 +37,50 @@ SYSTEM_PROMPT = (HERE / "instructions.md").read_text(encoding="utf-8")
 # supaya batas halus selalu kena duluan.
 RECURSION_LIMIT = 300
 
-agent = create_deep_agent(
-    model=MODEL,
-    system_prompt=SYSTEM_PROMPT,
-    # To-do list (`write_todos`) tidak lagi otomatis ada sejak deepagents 0.7.x terbaru
-    # (di 0.7.0 masih bawaan), jadi dipasang manual. Ini inti cara kerja ala Claude Code.
-    middleware=[TodoListMiddleware()],
-    name="my-agent",
-).with_config({"recursion_limit": RECURSION_LIMIT})
+
+@dataclass(frozen=True)
+class Context:
+    """Data per run yang tidak ikut ke prompt model (beda dengan isi chat).
+
+    Diisi pemanggil agent: nanti oleh FastAPI dari user yang login, sekarang dari
+    Studio (`langgraph dev`) atau test. Dipakai memory untuk memisahkan catatan
+    tiap user (lihat docs/architecture.md bagian Context).
+    """
+
+    user_id: str
+
+
+def build_agent(
+    model: str | BaseChatModel = MODEL,
+    checkpointer: Checkpointer | None = None,
+    store: BaseStore | None = None,
+) -> CompiledStateGraph:
+    """Rakit agent.
+
+    `langgraph dev` dan server LangGraph menyediakan checkpointer dan store sendiri,
+    jadi objek `agent` di bawah dibuat tanpa keduanya. Eval dan test yang memanggil
+    agent langsung mengisi keduanya, karena izin tulis memory (interrupt) butuh
+    checkpointer dan `/memories/` butuh store. Unit test mengganti `model` dengan
+    model palsu supaya tidak memanggil API.
+    """
+    return create_deep_agent(
+        model=model,
+        system_prompt=SYSTEM_PROMPT,
+        # To-do list (`write_todos`) tidak lagi otomatis ada sejak deepagents 0.7.x terbaru
+        # (di 0.7.0 masih bawaan), jadi dipasang manual. Ini inti cara kerja ala Claude Code.
+        middleware=[TodoListMiddleware()],
+        context_schema=Context,
+        # Workspace per thread, `/memories/` per user di store (lihat memory.py).
+        backend=build_backend(),
+        # Dimuat ke system prompt di awal tiap thread; dilewati kalau belum ada.
+        memory=[PROFILE_PATH],
+        # Tulis/edit `/memories/**` berhenti dulu menunggu persetujuan user.
+        # Subagent `general-purpose` mewarisi aturan ini.
+        permissions=MEMORY_PERMISSIONS,
+        checkpointer=checkpointer,
+        store=store,
+        name="my-agent",
+    ).with_config({"recursion_limit": RECURSION_LIMIT})
+
+
+agent = build_agent()

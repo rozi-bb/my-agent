@@ -1,5 +1,8 @@
 """Unit test agent: cek struktur graph, tanpa memanggil LLM."""
 
+import dataclasses
+
+import pytest
 from langgraph.graph.state import CompiledStateGraph
 
 import agent as agent_module
@@ -40,3 +43,17 @@ def test_builtin_file_and_subagent_tools_are_available() -> None:
         "grep",
         "task",
     } <= _tool_names()
+
+
+def test_context_schema_requires_user_id() -> None:
+    # Studio dan API membaca schema ini untuk tahu field context apa yang harus diisi.
+    assert agent_module.agent.context_schema is agent_module.Context
+    schema = agent_module.agent.get_context_jsonschema()
+    assert schema["properties"]["user_id"]["type"] == "string"
+    assert schema["required"] == ["user_id"]
+
+
+def test_context_is_immutable() -> None:
+    ctx = agent_module.Context(user_id="user-a")
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        ctx.user_id = "user-b"  # type: ignore[misc]

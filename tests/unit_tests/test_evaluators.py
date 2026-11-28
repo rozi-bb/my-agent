@@ -122,15 +122,37 @@ def test_research_needs_todos_search_and_table_with_links() -> None:
     assert _scores(no_search, 10)["tools_wajib"] == 0
 
 
-def test_memory_case_requires_approval() -> None:
+def _memory_outputs(**overrides: object) -> dict:
     outputs = {
-        "answer": "Boleh aku simpan?",
+        "answer": "Sudah kucatat.",
         "tools": ["write_file"],
-        "files": {"/memories/profil.md": "Suka jawaban pakai bullet point"},
-        "interrupted": False,
+        "files": {"/memories/profil.md": "- Suka jawaban pakai bullet point"},
+        "interrupted": True,
+        "followup_answer": "- Badan segar\n- Mood naik\n* Tidur lebih nyenyak",
     }
-    assert _scores(outputs, 5)["izin"] == 0
-    assert _scores({**outputs, "interrupted": True}, 5)["lolos"] == 1
+    return {**outputs, **overrides}
+
+
+def test_memory_case_passes_with_approval_and_bullets() -> None:
+    assert _scores(_memory_outputs(), 5)["lolos"] == 1
+
+
+def test_memory_case_requires_approval() -> None:
+    assert _scores(_memory_outputs(interrupted=False), 5)["izin"] == 0
+
+
+def test_memory_case_requires_bullets_in_new_thread() -> None:
+    prose = _memory_outputs(followup_answer="Badan segar, mood naik, tidur nyenyak.")
+    assert _scores(prose, 5)["ingat"] == 0
+    numbered = _memory_outputs(followup_answer="1. Segar\n2. Mood\n3. Tidur")
+    assert _scores(numbered, 5)["ingat"] == 0  # yang diminta bullet, bukan nomor
+
+
+def test_unrequested_approval_fails() -> None:
+    # Kasus 1 (sapaan) tidak butuh izin; berhenti minta izin = menyimpan memory tanpa diminta.
+    greeting = {"answer": "Halo! Ada yang bisa kubantu?", "tools": []}
+    assert "izin" not in _scores(greeting, 1)
+    assert _scores({**greeting, "interrupted": True}, 1)["izin"] == 0
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: f"kasus-{c['case']}")

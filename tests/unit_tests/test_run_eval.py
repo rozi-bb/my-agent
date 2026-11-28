@@ -1,15 +1,25 @@
 """Unit test bagian run_eval yang tidak memanggil API."""
 
 from types import SimpleNamespace
+from typing import Any
 
+import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.store.memory import InMemoryStore
 
+import agent as agent_module
+from evals.dataset import CASES, to_example
+from evals.evaluators import evaluate_case
 from evals.run_eval import (
+    memory_files,
     prompt_version,
+    run_case,
     select_examples,
     summarize_scores,
     summarize_state,
 )
+from tests.unit_tests.fakes import scripted, write_call
 
 
 def _ex(case: int, stage: str) -> SimpleNamespace:
@@ -101,3 +111,49 @@ def test_prompt_version_is_short_hash() -> None:
     v = prompt_version()
     assert len(v) == 8
     assert v == prompt_version()
+
+
+# --- run_case pakai model palsu (tanpa API) -------------------------------------
+
+
+def _memory_case_agent(store: InMemoryStore) -> Any:
+    replies = [
+        write_call("/memories/profil.md", "- Suka jawaban pakai bullet point"),
+        AIMessage("Sudah kucatat."),
+        AIMessage("- Badan segar\n- Mood naik\n- Tidur nyenyak"),
+    ]
+    return agent_module.build_agent(
+        model=scripted(replies), checkpointer=InMemorySaver(), store=store
+    )
+
+
+@pytest.mark.anyio
+async def test_run_case_approves_memory_and_runs_followup_in_new_thread() -> None:
+    store = InMemoryStore()
+    inputs = to_example(next(c for c in CASES if c["case"] == 5))["inputs"]
+    outputs = await run_case(_memory_case_agent(store), store, inputs)
+
+    assert outputs["interrupted"]
+    assert outputs["tools"] == ["write_file"]
+    assert outputs["answer"] == "Sudah kucatat."
+    assert "bullet" in outputs["files"]["/memories/profil.md"]
+    assert outputs["followup_answer"].count("- ") == 3
+    assert evaluate_case(outputs, CASES[4]["expected"])["results"][-1]["score"] == 1
+
+
+@pytest.mark.anyio
+async def test_run_case_uses_fresh_user_each_time() -> None:
+    store = InMemoryStore()
+    inputs = to_example(next(c for c in CASES if c["case"] == 5))["inputs"]
+    await run_case(_memory_case_agent(store), store, inputs)
+    await run_case(_memory_case_agent(store), store, inputs)
+    users = {ns[1] for ns in await store.alist_namespaces(prefix=("memories",))}
+    assert len(users) == 2
+
+
+@pytest.mark.anyio
+async def test_memory_files_maps_store_keys_to_agent_paths() -> None:
+    store = InMemoryStore()
+    await store.aput(("memories", "u1"), "/profil.md", {"content": ["a", "b"]})
+    assert await memory_files(store, "u1") == {"/memories/profil.md": "a\nb"}
+    assert await memory_files(store, "u2") == {}

@@ -18,6 +18,10 @@ from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
+
+from langgraph.store.base import BaseStore
+from langgraph.types import Command
 
 from evals.dataset import DATASET_NAME, STAGES
 from evals.evaluators import AgentOutputs, evaluate_case
@@ -71,6 +75,69 @@ def summarize_state(state: dict[str, Any]) -> AgentOutputs:
     }
 
 
+# Berapa kali permintaan izin berturut-turut disetujui otomatis dalam satu run.
+MAX_APPROVALS = 5
+
+
+def _approve_all(state: dict[str, Any]) -> Command:
+    """Setujui semua aksi yang sedang menunggu izin (seperti user menekan "setuju")."""
+    pending = sum(
+        len((i.value or {}).get("action_requests", [])) for i in state["__interrupt__"]
+    )
+    return Command(resume={"decisions": [{"type": "approve"}] * max(pending, 1)})
+
+
+async def _converse(
+    agent: Any, message: list[dict[str, Any]], context: Any
+) -> tuple[dict[str, Any], bool]:
+    """Satu thread baru: kirim pesan, setujui izin kalau diminta. Balikkan (state, sempat minta izin)."""
+    run = {"config": {"configurable": {"thread_id": uuid4().hex}}, "context": context}
+    state = await agent.ainvoke({"messages": message}, **run)
+    interrupted = bool(state.get("__interrupt__"))
+    for _ in range(MAX_APPROVALS):
+        if not state.get("__interrupt__"):
+            break
+        state = await agent.ainvoke(_approve_all(state), **run)
+    return state, interrupted
+
+
+async def memory_files(store: BaseStore, user_id: str) -> dict[str, str]:
+    """Isi `/memories/` milik satu user, dengan path seperti yang dilihat agent."""
+    from memory import MEMORY_ROUTE, NAMESPACE_ROOT
+
+    items = await store.asearch((NAMESPACE_ROOT, user_id), limit=100)
+    files: dict[str, str] = {}
+    for item in items:
+        content = item.value.get("content")
+        body = "\n".join(content) if isinstance(content, list) else str(content or "")
+        files[MEMORY_ROUTE.rstrip("/") + "/" + item.key.lstrip("/")] = body
+    return files
+
+
+async def run_case(
+    agent: Any, store: BaseStore, inputs: dict[str, Any]
+) -> AgentOutputs:
+    """Jalankan satu kasus sebagai user baru (memory kosong).
+
+    Kalau agent minta izin, disetujui. Kalau kasus punya `followup_new_thread`,
+    pesan itu dikirim di thread baru dengan user dan store yang sama, untuk
+    mengecek apakah memory terbawa.
+    """
+    from agent import Context
+
+    context = Context(user_id=f"eval-{uuid4().hex[:12]}")
+    state, interrupted = await _converse(agent, inputs["messages"], context)
+    outputs = summarize_state(state)
+    outputs["interrupted"] = interrupted
+    outputs["files"].update(await memory_files(store, context.user_id))
+    if followup := inputs.get("followup_new_thread"):
+        later, _ = await _converse(
+            agent, [{"role": "user", "content": followup}], context
+        )
+        outputs["followup_answer"] = summarize_state(later)["answer"]
+    return outputs
+
+
 def prompt_version() -> str:
     """Sidik jari instructions.md, supaya tiap experiment tahu prompt versi mana yang dipakai."""
     text = (ROOT / "instructions.md").read_text(encoding="utf-8")
@@ -107,6 +174,8 @@ async def main(stage: str, repetitions: int, cases: set[int] | None) -> dict[str
 
     load_dotenv(ROOT / ".env")
 
+    from langgraph.checkpoint.memory import InMemorySaver
+    from langgraph.store.memory import InMemoryStore
     from langsmith import Client, aevaluate
 
     import agent as agent_module
@@ -118,10 +187,13 @@ async def main(stage: str, repetitions: int, cases: set[int] | None) -> dict[str
     if not examples:
         raise SystemExit(f"Tidak ada kasus untuk stage={stage!r} cases={cases}")
 
+    # Checkpointer dan store lokal di memori (tiap run pakai user_id dan thread baru,
+    # jadi aman dipakai bersama). Izin tulis memory butuh checkpointer.
+    store = InMemoryStore()
+    agent = agent_module.build_agent(checkpointer=InMemorySaver(), store=store)
+
     async def target(inputs: dict[str, Any]) -> AgentOutputs:
-        # `followup_new_thread` (kasus memory) baru dipakai setelah Milestone 3.
-        state = await agent_module.agent.ainvoke({"messages": inputs["messages"]})
-        return summarize_state(state)
+        return await run_case(agent, store, inputs)
 
     results = await aevaluate(
         target,

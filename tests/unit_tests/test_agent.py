@@ -57,3 +57,13 @@ def test_context_is_immutable() -> None:
     ctx = agent_module.Context(user_id="user-a")
     with pytest.raises(dataclasses.FrozenInstanceError):
         ctx.user_id = "user-b"  # type: ignore[misc]
+
+
+def test_web_tools_are_available() -> None:
+    assert {"web_search", "fetch_url"} <= _tool_names()
+
+
+def test_web_search_is_limited_per_run() -> None:
+    # PRD #13: maks 10 pencarian web per run.
+    assert agent_module.WEB_SEARCH_LIMIT == 10
+    assert "ToolCallLimitMiddleware[web_search].after_model" in agent_module.agent.nodes

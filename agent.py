@@ -12,13 +12,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from deepagents import create_deep_agent
-from langchain.agents.middleware import TodoListMiddleware
+from langchain.agents.middleware import (
+    ModelCallLimitMiddleware,
+    TodoListMiddleware,
+    ToolCallLimitMiddleware,
+)
 from langchain_core.language_models import BaseChatModel
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.store.base import BaseStore
 from langgraph.types import Checkpointer
 
-from memory import MEMORY_PERMISSIONS, PROFILE_PATH, build_backend
+from memory import FILE_PERMISSIONS, PROFILE_PATH, SKILLS_ROUTE, build_backend
+from tools.fetch_url import fetch_url
+from tools.web_search import web_search
 
 HERE = Path(__file__).resolve().parent
 
@@ -36,6 +42,14 @@ SYSTEM_PROMPT = (HERE / "instructions.md").read_text(encoding="utf-8")
 # setelah semua middleware pembatas Milestone 7 terpasang. 300 sengaja dibuat longgar
 # supaya batas halus selalu kena duluan.
 RECURSION_LIMIT = 300
+
+# Batas per run (PRD #13). Lewat batas, tool-nya ditolak dengan pesan dan agent lanjut
+# menjawab dengan bahan yang sudah ada (exit_behavior bawaan "continue").
+WEB_SEARCH_LIMIT = 10
+# Lewat 30 panggilan model, run diakhiri dengan rapi (bukan error) sebelum kena rem darurat.
+MODEL_CALL_LIMIT = 30
+
+TOOLS = [web_search, fetch_url]
 
 
 @dataclass(frozen=True)
@@ -65,18 +79,25 @@ def build_agent(
     """
     return create_deep_agent(
         model=model,
+        tools=TOOLS,
         system_prompt=SYSTEM_PROMPT,
         # To-do list (`write_todos`) tidak lagi otomatis ada sejak deepagents 0.7.x terbaru
         # (di 0.7.0 masih bawaan), jadi dipasang manual. Ini inti cara kerja ala Claude Code.
-        middleware=[TodoListMiddleware()],
+        middleware=[
+            TodoListMiddleware(),
+            ToolCallLimitMiddleware(tool_name="web_search", run_limit=WEB_SEARCH_LIMIT),
+            ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="end"),
+        ],
         context_schema=Context,
         # Workspace per thread, `/memories/` per user di store (lihat memory.py).
         backend=build_backend(),
         # Dimuat ke system prompt di awal tiap thread; dilewati kalau belum ada.
         memory=[PROFILE_PATH],
-        # Tulis/edit `/memories/**` berhenti dulu menunggu persetujuan user.
+        # Skill: daftar nama + deskripsi masuk prompt; isi lengkap dibaca saat cocok.
+        skills=[SKILLS_ROUTE],
+        # `/skills/**` hanya-baca; tulis/edit `/memories/**` menunggu persetujuan user.
         # Subagent `general-purpose` mewarisi aturan ini.
-        permissions=MEMORY_PERMISSIONS,
+        permissions=FILE_PERMISSIONS,
         checkpointer=checkpointer,
         store=store,
         name="my-agent",

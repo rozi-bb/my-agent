@@ -14,7 +14,9 @@ async def test_agent_replies_to_greeting() -> None:
     agent = build_agent(checkpointer=InMemorySaver(), store=InMemoryStore())
     result = await agent.ainvoke(
         {"messages": [{"role": "user", "content": "Halo! Jawab dalam satu kalimat."}]},
-        config={"recursion_limit": 10, "configurable": {"thread_id": "smoke"}},
+        # Sapaan tanpa tool butuh 12 langkah graph (diukur pakai model palsu, setelah
+        # middleware pembatas M7). 20 cukup untuk menangkap agent yang muter.
+        config={"recursion_limit": 20, "configurable": {"thread_id": "smoke"}},
         context=Context(user_id="smoke-test"),
     )
     last = result["messages"][-1]

@@ -66,10 +66,10 @@ def test_namespace_without_context_is_error() -> None:
 # --- konfigurasi ---------------------------------------------------------------
 
 
-def test_backend_routes_only_memories_to_store() -> None:
+def test_backend_routes() -> None:
     backend = memory.build_backend()
     assert isinstance(backend.default, StateBackend)
-    assert set(backend.routes) == {"/memories/"}
+    assert set(backend.routes) == {"/memories/", "/skills/"}
     assert isinstance(backend.routes["/memories/"], StoreBackend)
 
 
@@ -78,10 +78,8 @@ def test_profile_lives_under_memory_route() -> None:
 
 
 def test_memory_writes_need_approval() -> None:
-    [rule] = memory.MEMORY_PERMISSIONS
-    assert rule.operations == ["write"]
-    assert rule.paths == ["/memories/**"]
-    assert rule.mode == "interrupt"
+    rules = [r for r in memory.FILE_PERMISSIONS if r.paths == ["/memories/**"]]
+    assert [(r.operations, r.mode) for r in rules] == [(["write"], "interrupt")]
 
 
 def test_agent_has_approval_step() -> None:

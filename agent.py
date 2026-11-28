@@ -23,6 +23,7 @@ from langgraph.store.base import BaseStore
 from langgraph.types import Checkpointer
 
 from memory import FILE_PERMISSIONS, PROFILE_PATH, SKILLS_ROUTE, build_backend
+from today import TodayMiddleware
 from tools.fetch_url import fetch_url
 from tools.web_search import web_search
 
@@ -46,6 +47,9 @@ RECURSION_LIMIT = 300
 # Batas per run (PRD #13). Lewat batas, tool-nya ditolak dengan pesan dan agent lanjut
 # menjawab dengan bahan yang sudah ada (exit_behavior bawaan "continue").
 WEB_SEARCH_LIMIT = 10
+# Subagent (`task`) maks 3 per run. Tetap perlu walaupun Milestone 6 dilewati,
+# karena subagent bawaan `general-purpose` selalu ada.
+TASK_LIMIT = 3
 # Lewat 30 panggilan model, run diakhiri dengan rapi (bukan error) sebelum kena rem darurat.
 MODEL_CALL_LIMIT = 30
 
@@ -85,7 +89,10 @@ def build_agent(
         # (di 0.7.0 masih bawaan), jadi dipasang manual. Ini inti cara kerja ala Claude Code.
         middleware=[
             TodoListMiddleware(),
+            # Tanggal hari ini, supaya "musim ini"/"terbaru" tidak dijawab pakai tahun lama.
+            TodayMiddleware(),
             ToolCallLimitMiddleware(tool_name="web_search", run_limit=WEB_SEARCH_LIMIT),
+            ToolCallLimitMiddleware(tool_name="task", run_limit=TASK_LIMIT),
             ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="end"),
         ],
         context_schema=Context,

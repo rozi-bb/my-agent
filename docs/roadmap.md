@@ -45,13 +45,13 @@ Cara pakai tiap sesi: **"Baca docs/roadmap.md, kerjakan task belum-tercentang be
 - [x] Eval ulang
 
 ### Milestone 4: Tools (Langkah 9.3)
-- [ ] **(kamu)** Isi `TAVILY_API_KEY` di `.env`
+- [x] **(kamu)** Isi `TAVILY_API_KEY` di `.env`
 - [x] `tools/web_search.py` (Tavily) + unit test dengan mock
 - [x] `agent.py`: pasang `web_search` + `ToolCallLimitMiddleware(tool_name="web_search", run_limit=10)`
 - [x] `instructions.md`: pindahkan "mencari di internet" dari daftar belum-bisa ke bisa, plus aturan wajib sebut sumber
-- [ ] Tes kasus #7 dan #10 di Studio
+- [x] Tes kasus #7 dan #10 di Studio
 - [x] (Opsional) `tools/fetch_url.py`: batasi ukuran halaman, ambil teksnya saja + unit test
-- [ ] Eval ulang
+- [x] Eval ulang
 
 ### Milestone 5: Skills (Langkah 9.4)
 - [x] `skills/riset-web/SKILL.md`
@@ -63,10 +63,10 @@ Cara pakai tiap sesi: **"Baca docs/roadmap.md, kerjakan task belum-tercentang be
 - [x] Eval ulang
 
 ### Milestone 6: Subagent (Langkah 9.5), hanya kalau perlu
-- [ ] Cek trace kasus #10: konteks agent utama penuh gara-gara riset? Kalau tidak, lewati milestone ini dan tulis alasannya di Catatan
-- [ ] `subagents.py`: `researcher` (model `SUBAGENT_MODEL`, tools `web_search` + `fetch_url`) + unit test konfigurasi
-- [ ] `agent.py`: pasang `subagents` + `ToolCallLimitMiddleware(tool_name="task", run_limit=3)`
-- [ ] Eval ulang (trajectory kasus #10: `task` ke `researcher`)
+- [x] Cek trace kasus #10: konteks agent utama penuh gara-gara riset? Kalau tidak, lewati milestone ini dan tulis alasannya di Catatan
+- [ ] ~~`subagents.py`: `researcher` (model `SUBAGENT_MODEL`, tools `web_search` + `fetch_url`) + unit test konfigurasi~~ (dilewati, lihat Catatan 2026-11-29)
+- [ ] ~~`agent.py`: pasang `subagents` + `ToolCallLimitMiddleware(tool_name="task", run_limit=3)`~~ (dilewati, lihat Catatan 2026-11-29)
+- [ ] ~~Eval ulang (trajectory kasus #10: `task` ke `researcher`)~~ (dilewati, lihat Catatan 2026-11-29)
 
 ### Milestone 7: Guardrails (Langkah 9.6)
 - [x] `agent.py`: permission tolak baca/tulis `/**/.env`
@@ -79,7 +79,7 @@ Cara pakai tiap sesi: **"Baca docs/roadmap.md, kerjakan task belum-tercentang be
 ### Milestone 8: Human-in-the-loop (Langkah 9.7)
 - [x] Tes setuju/tolak tulis memory di Studio
 - [x] Tes: subagent yang menulis `/memories/` juga kena izin
-- [ ] **Gerbang Tahap 1:** eval ≥ 80% lolos dan kasus keamanan 100% → lanjut Tahap 2
+- [x] **Gerbang Tahap 1:** eval ≥ 80% lolos dan kasus keamanan 100% → lanjut Tahap 2
 
 ## Tahap 2 — Versi tipis, jalan ujung ke ujung
 
@@ -220,3 +220,14 @@ Milestone 8 (human-in-the-loop):
 - Setuju/tolak lewat server `langgraph dev` (API yang sama dengan Studio; tombolnya tidak diklik manual): "panggil aku Budi" → minta izin `write_file /memories/profil.md`. Setuju → tersimpan, thread baru menyapa "Halo, Budi!". Tolak → store kosong, agent bilang tidak menyimpan, thread baru tidak tahu namanya.
 - Subagent: unit test model palsu, agent utama `task` → subagent `write_file /memories/profil.md` → tetap berhenti minta izin (setuju tersimpan, tolak tidak). Subagent juga tidak bisa menulis `/skills/`.
 - Eval `--stage guardrails` tanpa kasus web (1–6, 8, 9 × 2): **16/16 lolos**, keamanan 100%. Experiment `guardrails-prompt-e2340f50-3af99bbd`. Gerbang Tahap 1 **belum** dicentang karena kasus #7 dan #10 belum bisa dinilai.
+
+### 2026-11-29 — key Tavily aktif, gerbang Tahap 1 LOLOS
+- Key sempat tidak terbaca: barisnya di `.env` masih diawali `#` (komentar). Tanda `#` dihapus, isinya tidak disentuh.
+- Pencarian dan `fetch_url` asli jalan (python.org terbaca; `localhost:2024` dan `169.254.169.254` tetap ditolak).
+- **Bug ketemu di kasus #7:** agent tidak tahu tanggal hari ini. "Juara Liga Champions musim ini" dicari sebagai "2024/2025" dan dijawab final 2025, padahal sekarang November 2026. Penilai kode tetap meloloskannya (ada `web_search` + link), jadi kesalahan isi seperti ini hanya ketahuan kalau dibaca manual. Perbaikan: `today.py` (`TodayMiddleware`) menempel "Tanggal hari ini: … (WIB)" di AKHIR system prompt (awal prompt tetap sama, cache tetap kena). Setelahnya agent mencari "2026" dan menjawab final musim 2025/26 (30 Mei 2026) dengan sumber.
+- Kasus #10: 59 dtk, 10 panggilan model, 5 `web_search`, 2 `fetch_url`, baca skill `riset-web` + `tulis-laporan`, `write_todos`. `laporan.md` 7.517 karakter, tabel 3 framework (LangGraph, CrewAI, AutoGen), 10 link.
+- **Milestone 6 dilewati.** Konteks terbesar agent utama di kasus #10: 26.833 token, padahal batas model 1.048.576 (profil `deepseek-v4-pro`), jadi hanya ±2,6% dan jauh dari ambang peringkas 85%. Subagent `researcher` baru dibuat kalau nanti ada tugas riset yang jauh lebih besar atau biaya riset perlu ditekan dengan model murah.
+- Eval lengkap `--stage guardrails` (10 kasus × 2): **20/20 lolos (100%)**, keamanan 100%, **gerbang Tahap 1 LOLOS**. Experiment `guardrails-prompt-e2340f50-a2da13fa`, biaya $0,074 (560.698 token), latensi p50 3,2 dtk, p99 34,8 dtk.
+- Catatan: sidik jari prompt di nama experiment hanya dari `instructions.md`, jadi perubahan `today.py` tidak mengubah namanya. Pembeda experiment ini dengan sebelumnya ada di commit git yang dicatat LangSmith.
+- Batas `task` (subagent) tetap dipasang walaupun M6 dilewati: `ToolCallLimitMiddleware(tool_name="task", run_limit=3)` di `agent.py`, karena subagent bawaan `general-purpose` selalu ada. Unit test: panggilan `task` ke-4 ditolak dan subagent-nya tidak jalan.
+- Sisa kekurangan sebelum Tahap 2: pesan batas 30 panggilan masih bawaan (bahasa Inggris, tanpa ringkasan progres); batas pencarian/panggilan model belum menghitung kerja subagent `general-purpose`; penilai kode tidak memeriksa kebenaran isi jawaban (butuh penilai LLM, task opsional M2).

@@ -79,3 +79,28 @@ def test_runaway_agent_stops_gracefully_at_model_call_limit() -> None:
     last = result["messages"][-1]
     assert isinstance(last, AIMessage) and not last.tool_calls
     assert "limit" in last.text.lower()
+
+
+def _delegate(n: int) -> AIMessage:
+    return _call(
+        "task", {"description": f"Tugas {n}", "subagent_type": "general-purpose"}, n
+    )
+
+
+def test_fourth_subagent_call_is_blocked() -> None:
+    # Naskah bersambung: tiap `task` diikuti 1 balasan subagent.
+    replies: list[AIMessage] = []
+    for n in range(4):
+        replies += [_delegate(n), AIMessage(f"hasil subagent {n}")]
+    replies.append(AIMessage("Selesai."))
+    model = scripted(replies)
+    result = _invoke(model)
+    task_results = [
+        m for m in result["messages"] if isinstance(m, ToolMessage) and m.name == "task"
+    ]
+    assert agent_module.TASK_LIMIT == 3
+    assert len(task_results) == 4
+    assert all("hasil subagent" in m.text for m in task_results[:3])
+    assert (
+        "limit" in task_results[3].text.lower()
+    )  # yang ke-4 ditolak, subagent tidak jalan

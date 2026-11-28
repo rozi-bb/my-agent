@@ -83,13 +83,37 @@ Cara pakai tiap sesi: **"Baca docs/roadmap.md, kerjakan task belum-tercentang be
 
 ## Tahap 2 — Versi tipis, jalan ujung ke ujung
 
-Dipecah jadi task kecil saat sampai di sini.
+### Milestone 9: Kerangka FastAPI (Langkah 10)
+- [x] Tambah dependency `fastapi` + `uvicorn` (sudah dibilang di laporan)
+- [x] `server/app.py`: `create_app()` + lifespan yang merakit agent sekali saat start (sementara checkpointer + store di memori)
+- [x] `GET /health` (cek server hidup, tanpa panggil LLM)
+- [x] Unit test server + perintah `make server`
+- Fungsi pembuat agent yang menerima checkpointer dan store sudah ada sejak M3 (`build_agent`).
 
-- [ ] Langkah 10: kerangka FastAPI `server/` + `/health` + fungsi pembuat agent yang menerima checkpointer dan store
-- [ ] Langkah 11: Postgres (checkpointer + store + tabel aplikasi)
-- [ ] Langkah 12: login (allowlist email teman)
-- [ ] Langkah 13: `/chat` streaming SSE + resume interrupt + cancel + catat token (termasuk subagent)
-- [ ] Langkah 16: UI sederhana (chat, to-do, status subagent, file hasil, tombol izin)
+### Milestone 10: Postgres (Langkah 11)
+- [ ] **(kamu)** Nyalakan OrbStack/Docker (sekarang mati)
+- [ ] `docker-compose.yml` Postgres lokal + `DATABASE_URL` di `.env.example`
+- [ ] Dependency `langgraph-checkpoint-postgres` + `psycopg`
+- [ ] `server/db.py`: `AsyncPostgresSaver` + `AsyncPostgresStore` + `setup()` di lifespan
+- [ ] Tabel aplikasi `users` + `threads` (sisanya menyusul di Tahap 3)
+- [ ] Tes integrasi: memory user tetap ada setelah server restart
+
+### Milestone 11: Login (Langkah 12)
+- [ ] Allowlist email dari env, sesi pakai cookie bertanda tangan
+- [ ] `POST /auth/login`, `POST /auth/logout`, dependency `current_user`
+- [ ] Unit test: email di luar allowlist ditolak, endpoint lain wajib login
+
+### Milestone 12: Chat (Langkah 13)
+- [ ] `POST /chat` stream SSE (token, to-do, tool call, status subagent)
+- [ ] Cek kepemilikan `thread_id` sebelum agent jalan + `GET /threads`
+- [ ] `POST /chat/{thread_id}/resume` (setuju/tolak izin)
+- [ ] `POST /chat/{thread_id}/cancel` + timeout 5 menit
+- [ ] Catat token semua pesan AI (termasuk subagent) ke `usage_events`
+
+### Milestone 13: UI (Langkah 16)
+- [ ] Putuskan UI (Chainlit atau HTML polos), lalu pecah task-nya
+
+Sisa Tahap 2:
 - [ ] Langkah 18–19: tes alur bisnis dan keamanan
 - [ ] Langkah 20–23: VPS + domain + HTTPS, env production, backup, rilis
 - [ ] **(kamu)** Batasi pengeluaran di akun provider LLM, lalu bagikan ke 3–5 teman
@@ -231,3 +255,12 @@ Milestone 8 (human-in-the-loop):
 - Catatan: sidik jari prompt di nama experiment hanya dari `instructions.md`, jadi perubahan `today.py` tidak mengubah namanya. Pembeda experiment ini dengan sebelumnya ada di commit git yang dicatat LangSmith.
 - Batas `task` (subagent) tetap dipasang walaupun M6 dilewati: `ToolCallLimitMiddleware(tool_name="task", run_limit=3)` di `agent.py`, karena subagent bawaan `general-purpose` selalu ada. Unit test: panggilan `task` ke-4 ditolak dan subagent-nya tidak jalan.
 - Sisa kekurangan sebelum Tahap 2: pesan batas 30 panggilan masih bawaan (bahasa Inggris, tanpa ringkasan progres); batas pencarian/panggilan model belum menghitung kerja subagent `general-purpose`; penilai kode tidak memeriksa kebenaran isi jawaban (butuh penilai LLM, task opsional M2).
+
+### 2026-11-29 — Tahap 2 dipecah, Milestone 9 (kerangka FastAPI) selesai
+- Tahap 2 dipecah jadi Milestone 9–13 (FastAPI, Postgres, login, chat, UI). Langkah 18–23 dipecah saat sampai.
+- Dependency baru: `fastapi` 0.165 dan `uvicorn` 0.55 (uvicorn sebelumnya hanya ikut dev lewat `langgraph-cli`).
+- `server/app.py`: `create_app(make_agent)` merakit agent sekali di lifespan, disimpan di `app.state.agent`. Checkpointer + store masih `InMemorySaver`/`InMemoryStore` (hilang saat restart) sampai Milestone 10.
+- `GET /health` → `{"status": "ok", "agent": "ready"}`. Dicoba dengan uvicorn sungguhan: 200, `/docs` juga 200.
+- 4 unit test baru (`tests/unit_tests/test_server.py`), total 119 lolos.
+- Milestone 10 terblokir: Docker (OrbStack) sedang mati.
+

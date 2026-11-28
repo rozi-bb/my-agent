@@ -7,6 +7,7 @@ Konteks: `docs/prd.md` · Desain: `docs/architecture.md` · Task: `docs/roadmap.
 ## Commands
 - Install:   `uv sync`
 - Dev:       `uv run langgraph dev`
+- Server:    `make server` (FastAPI `server/`, cek `curl localhost:8000/health`)
 - Test:      `uv run pytest -q` (unit saja, tanpa panggil API)
 - Integrasi: `uv run pytest -q -m integration` (panggil API asli, pakai token)
 - Lint:      `uv run ruff check .` · Format: `uv run ruff format .`

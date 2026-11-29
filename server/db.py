@@ -67,6 +67,25 @@ APP_TABLES_SQL = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS sessions_user_id ON sessions (user_id)",
+    # Milestone 12 (chat). Satu baris per model per run; token subagent ikut dihitung.
+    # Biaya (rupiah/dolar) dihitung belakangan dari token + harga model (Langkah 14/25).
+    """
+    CREATE TABLE IF NOT EXISTS usage_events (
+        id bigserial PRIMARY KEY,
+        user_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        thread_id uuid NOT NULL REFERENCES threads (id) ON DELETE CASCADE,
+        run_id uuid NOT NULL,
+        model text NOT NULL,
+        status text NOT NULL,
+        input_tokens integer NOT NULL,
+        output_tokens integer NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now()
+    )
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS usage_events_user_id_created_at
+        ON usage_events (user_id, created_at)
+    """,
 )
 
 
@@ -254,3 +273,76 @@ async def delete_user_sessions(pool: Pool, user_id: str) -> None:
     """Keluarkan user dari semua perangkat (misal setelah password diganti)."""
     async with pool.connection() as conn:
         await conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+
+
+@dataclass(frozen=True)
+class ThreadInfo:
+    id: str
+    title: str
+    created_at: datetime
+
+
+async def list_threads(pool: Pool, user_id: str, limit: int = 50) -> list[ThreadInfo]:
+    """Thread milik user ini saja, terbaru dulu."""
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            """
+            SELECT id, title, created_at FROM threads
+            WHERE user_id = %s ORDER BY created_at DESC LIMIT %s
+            """,
+            (user_id, limit),
+        )
+        rows = await cur.fetchall()
+    return [ThreadInfo(str(r["id"]), r["title"], r["created_at"]) for r in rows]
+
+
+@dataclass(frozen=True)
+class Usage:
+    model: str
+    input_tokens: int
+    output_tokens: int
+
+
+async def record_usage(
+    pool: Pool,
+    *,
+    user_id: str,
+    thread_id: str,
+    run_id: str,
+    status: str,
+    usage: list[Usage],
+) -> None:
+    if not usage:
+        return
+    async with pool.connection() as conn, conn.cursor() as cur:
+        await cur.executemany(
+            """
+            INSERT INTO usage_events
+                (user_id, thread_id, run_id, model, status, input_tokens, output_tokens)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            [
+                (
+                    user_id,
+                    thread_id,
+                    run_id,
+                    u.model,
+                    status,
+                    u.input_tokens,
+                    u.output_tokens,
+                )
+                for u in usage
+            ],
+        )
+
+
+async def usage_for_run(pool: Pool, run_id: str) -> list[dict[str, object]]:
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            """
+            SELECT model, status, input_tokens, output_tokens FROM usage_events
+            WHERE run_id = %s ORDER BY model
+            """,
+            (run_id,),
+        )
+        return [dict(r) for r in await cur.fetchall()]

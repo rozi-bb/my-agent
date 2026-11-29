@@ -93,7 +93,7 @@ flowchart LR
    )
    ```
 
-4. Yang di-stream ke UI: token jawaban, update to-do list, tool call, dan status subagent.
+4. Yang di-stream ke UI: token jawaban, update to-do list, tool call, dan status subagent. Daftar event lengkap ada di docstring `server/stream.py`.
 5. Kalau agent minta izin (interrupt): UI menampilkan tombol setuju/tolak → `POST /chat/{thread_id}/resume` → agent dilanjutkan dengan `Command(resume={"decisions": [...]})`.
 6. Selesai: jumlahkan token **semua** pesan AI (agent utama + subagent), lalu catat ke `usage_events`.
 

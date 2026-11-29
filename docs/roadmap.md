@@ -106,11 +106,11 @@ Cara pakai tiap sesi: **"Baca docs/roadmap.md, kerjakan task belum-tercentang be
 - [ ] **(kamu)** Isi `ALLOWED_EMAILS` di `.env`, lalu buat password untuk akunmu sendiri
 
 ### Milestone 12: Chat (Langkah 13)
-- [ ] `POST /chat` stream SSE (token, to-do, tool call, status subagent)
-- [ ] Cek kepemilikan `thread_id` sebelum agent jalan + `GET /threads`
-- [ ] `POST /chat/{thread_id}/resume` (setuju/tolak izin)
-- [ ] `POST /chat/{thread_id}/cancel` + timeout 5 menit
-- [ ] Catat token semua pesan AI (termasuk subagent) ke `usage_events`
+- [x] `POST /chat` stream SSE (token, to-do, tool call, status subagent)
+- [x] Cek kepemilikan `thread_id` sebelum agent jalan + `GET /threads`
+- [x] `POST /chat/{thread_id}/resume` (setuju/tolak izin)
+- [x] `POST /chat/{thread_id}/cancel` + timeout 5 menit
+- [x] Catat token semua pesan AI (termasuk subagent) ke `usage_events`
 
 ### Milestone 13: UI (Langkah 16)
 - [ ] Putuskan UI (Chainlit atau HTML polos), lalu pecah task-nya
@@ -287,4 +287,16 @@ Milestone 8 (human-in-the-loop):
 - Cookie: HttpOnly, SameSite=Lax (penangkal CSRF), Secure kecuali `COOKIE_SECURE=false` (wajib di laptop karena http). Berlaku 30 hari.
 - Tes: 17 unit test baru (total 138) + 9 tes DB login (total 15). Dicoba manual di uvicorn: me 401 → login salah 401 → login benar 204 → me 200 → logout 204 → me 401. Akun percobaan sudah dihapus.
 - Belum: pembatas percobaan login (rate limit). Untuk sekarang aman karena password acak ±96 bit tidak bisa ditebak; masuk daftar Langkah 19.
+
+### 2026-11-29 — Milestone 12 (chat) selesai
+- `server/stream.py` menerjemahkan stream agent (`messages` + `updates`, `subgraphs=True`) jadi event SSE: `run`, `token`, `tool_call`, `tool_result`, `todos`, `subagent`, `interrupt`, `end`. Event `end` membawa status (`done`/`interrupted`/`cancelled`/`timeout`/`error`) + total token.
+- SSE pakai `fastapi.sse.format_sse_event` bawaan FastAPI 0.165, tanpa dependency baru. Komentar keepalive tiap 15 detik.
+- Agent jalan di task terpisah + antrean, supaya bisa dibatalkan (`/cancel`), kena timeout 5 menit, dan berhenti sendiri saat browser putus. Daftar run aktif ada di memori proses → **server wajib 1 worker** (catat untuk Langkah 20).
+- Thread orang lain → 404 di semua endpoint. Pesan baru saat izin belum dijawab → 409. Run kedua di thread yang sama → 409. Jumlah keputusan harus sama dengan jumlah permintaan izin (422). Keputusan baru `approve`/`reject` (+ alasan opsional).
+- Token dihitung sendiri dari `usage_metadata` semua pesan AI di stream (termasuk subagent), nama model dari metadata `ls_model_name`. `UsageMetadataCallbackHandler` bawaan tidak dipakai: hasilnya kosong kalau respons model tidak membawa nama model. Satu baris `usage_events` per model per run, status ikut dicatat; run yang dibatalkan tetap tercatat tokennya.
+- Model palsu (`tests/unit_tests/fakes.py`) sekarang bisa di-stream per kata + tool call; bawaan `GenericFakeChatModel` gagal (`No generations found in stream`) kalau balasannya hanya tool call.
+- Ketemu saat tes DeepSeek asli: setelah izin disetujui, node izin mengirim ulang pesan AI yang sama, jadi `tool_call` tampil dua kali. Sekarang `tool_call` hanya diambil dari node `model`.
+- Tes DeepSeek asli lewat uvicorn (akun percobaan, sudah dihapus): sapaan (jawaban di-stream, 7.600 token), riset web (`web_search` + `fetch_url`, 28.430 token), minta diingat → `interrupt` → setujui → memory tersimpan, riset panjang dibatalkan di detik ke-8 (status `cancelled`, 26.032 token tetap tercatat), lalu thread yang dibatalkan dilanjut normal. Sesi login tetap berlaku setelah server restart. Log tanpa traceback.
+- Tes: 6 unit test stream baru (total 144) + 11 tes DB chat (total 26).
+- Belum: endpoint riwayat pesan per thread (`GET /threads/{id}/messages`) dan download file hasil. Keduanya dibutuhkan UI, masuk Milestone 13.
 

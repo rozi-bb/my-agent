@@ -118,7 +118,8 @@ def cookie_secure() -> bool:
 # --- dependency + endpoint --------------------------------------------------------------
 
 
-def _pool(request: Request) -> db.Pool:
+def require_pool(request: Request) -> db.Pool:
+    """Pool database server, atau 503 kalau server jalan tanpa Postgres (unit test)."""
     storage = getattr(request.app.state, "storage", None)
     if storage is None or storage.pool is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Login butuh database")
@@ -134,7 +135,7 @@ async def current_user(request: Request) -> db.User:
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
         raise _unauthorized(NOT_LOGGED_IN)
-    user = await db.session_user(_pool(request), token_hash(token))
+    user = await db.session_user(require_pool(request), token_hash(token))
     if user is None or not is_allowed(user.email):
         raise _unauthorized(NOT_LOGGED_IN)
     return user
@@ -158,7 +159,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/login", status_code=status.HTTP_204_NO_CONTENT)
 async def login(body: LoginRequest, request: Request, response: Response) -> None:
-    pool = _pool(request)
+    pool = require_pool(request)
     found = (
         await db.get_user_login(pool, body.email) if is_allowed(body.email) else None
     )
@@ -186,7 +187,7 @@ async def login(body: LoginRequest, request: Request, response: Response) -> Non
 async def logout(request: Request, response: Response) -> None:
     token = request.cookies.get(SESSION_COOKIE)
     if token:
-        await db.delete_session(_pool(request), token_hash(token))
+        await db.delete_session(require_pool(request), token_hash(token))
     response.delete_cookie(
         SESSION_COOKIE, path="/", httponly=True, secure=cookie_secure(), samesite="lax"
     )

@@ -87,6 +87,27 @@ async def test_email_outside_allowlist_is_rejected_even_with_correct_password(
     assert response.status_code == 401
 
 
+async def test_rejected_login_logs_reason_without_email(
+    app_client: tuple[AsyncClient, db.Pool],
+    email: str,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    client, pool = app_client
+    password = await _account(pool, email)
+    caplog.set_level("WARNING", logger="server.auth")
+
+    await client.post("/auth/login", json={"email": email, "password": "salah"})
+    monkeypatch.setenv("ALLOWED_EMAILS", "lain@contoh.com")
+    await client.post("/auth/login", json={"email": email, "password": password})
+
+    logs = [r.getMessage() for r in caplog.records if r.name == "server.auth"]
+    assert len(logs) == 2
+    assert "password salah" in logs[0]
+    assert "ALLOWED_EMAILS" in logs[1] and "restart" in logs[1]
+    assert not any(email in line for line in logs)
+
+
 async def test_removed_from_allowlist_kills_existing_session(
     app_client: tuple[AsyncClient, db.Pool], email: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

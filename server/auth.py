@@ -16,6 +16,7 @@ import asyncio
 import base64
 import hashlib
 import hmac
+import logging
 import os
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -155,6 +156,7 @@ class Me(BaseModel):
 
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+logger = logging.getLogger(__name__)
 
 
 @router.post("/login", status_code=status.HTTP_204_NO_CONTENT)
@@ -167,6 +169,18 @@ async def login(body: LoginRequest, request: Request, response: Response) -> Non
     # scrypt makan CPU ±50 ms; dijalankan di thread supaya request lain tidak tertahan.
     ok = await asyncio.to_thread(verify_password, body.password, stored)
     if found is None or not found.password_hash or not ok:
+        # Alasan hanya di log server (browser tetap dapat pesan yang sama). Email
+        # sengaja tidak ditulis ke log.
+        if not is_allowed(body.email):
+            reason = (
+                "email tidak ada di ALLOWED_EMAILS. Kalau .env baru diubah, "
+                "restart server (env dibaca saat start)"
+            )
+        elif found is None or not found.password_hash:
+            reason = "akun belum dibuat (jalankan server.admin set-password)"
+        else:
+            reason = "password salah"
+        logger.warning("Login ditolak: %s", reason)
         raise _unauthorized(LOGIN_FAILED)
 
     token = new_session_token()

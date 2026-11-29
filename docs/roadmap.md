@@ -163,12 +163,12 @@ Tujuan: membandingkan Chainlit (UI chat berbasis Python) dengan UI React + `useS
 ### Milestone 15: UI React lebih cantik (shadcn/ui)
 Tujuan: tampilan UI React setara aplikasi AI modern, pakai Tailwind + shadcn/ui + komponen AI Elements (versi shadcn). Server, `useStream`, login, dan database tidak berubah.
 - [x] **(kamu)** Izinkan dependency: Tailwind v4, shadcn/ui (kode disalin ke `ui/src/components/`), ikon `lucide-react`, dan paket kecil bawaan shadcn
-- [ ] Pasang Tailwind + shadcn di `ui/` (Vite, alias `@/`), tampilan lama tetap jalan
-- [ ] Halaman login + sidebar (chat dikelompokkan per tanggal, menu akun)
-- [ ] Area chat: pesan, kotak ketik + tombol stop, layar sambutan dengan contoh pertanyaan
-- [ ] Kartu tool, kartu subagent, kartu izin setujui/tolak
-- [ ] Panel file + daftar to-do
-- [ ] Hapus CSS lama. Cek mode gelap, lebar HP 375px, typecheck, `check:protocol`, semua tes
+- [x] Pasang Tailwind + shadcn di `ui/` (Vite, alias `@/`), tampilan lama tetap jalan
+- [x] Halaman login + sidebar (chat dikelompokkan per tanggal, menu akun)
+- [x] Area chat: pesan, kotak ketik + tombol stop, layar sambutan dengan contoh pertanyaan
+- [x] Kartu tool, kartu subagent, kartu izin setujui/tolak
+- [x] Panel file + daftar to-do
+- [x] Hapus CSS lama. Cek mode gelap, lebar HP 375px, typecheck, `check:protocol`, semua tes (`check:protocol` dilewati: server/protokol tidak berubah, dan mode asli makan kuota LLM)
 
 ## Catatan
 
@@ -427,3 +427,9 @@ Perbandingan (agent, DB, akun, sandbox sama):
 - Biaya merawat dua UI: logika run ada di dua tempat (`server/protocol.py` dan `ui_chainlit/runner.py`). Tiap perubahan agent yang menyentuh stream/izin harus dicek di dua-duanya.
 - Rekomendasi: tetap React sebagai UI utama. Chainlit disimpan sebagai pembanding, tidak dikembangkan lagi.
 - Keputusan (2026-11-29): **tetap React**. Agent Chat UI dan deep-agents-ui sudah di-archive LangChain, dan server resmi LangGraph untuk produksi butuh license berbayar, jadi React + `useStream` + server sendiri tetap jalannya. Tampilan dipercantik di Milestone 15.
+
+### Milestone 15 (UI shadcn)
+- UI React pindah ke Tailwind v4 + shadcn/ui (style `radix-nova`, font Geist, ikon Lucide). Komponen AI shadcn yang dipakai: `message`, `bubble`, `message-scroller` (auto-scroll + tombol ke bawah), `trace` (kartu tool/subagent), `code-block` (warna kode via shiki + tombol salin).
+- Baru: sidebar dikelompokkan per tanggal + menu akun (di HP jadi panel geser), layar sambutan dengan 4 contoh, panel File (sheet), to-do bisa dilipat dengan progress bar, mode gelap/terang ikut sistem.
+- Dicek di browser (2026-11-29): desktop 1280px, HP 375px (tanpa scroll ke samping), gelap + terang, buka chat lama (grup 15 langkah, kartu tool, kartu subagent, to-do, panel file). Kartu izin dan run live belum dicek di browser (butuh kirim pesan = kuota LLM); logikanya tidak berubah.
+- Ukuran JS naik: 728 KB → 1.094 KB (215 → 335 KB gzip), sebagian besar shiki. Belum dipecah.

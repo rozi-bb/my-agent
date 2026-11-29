@@ -98,6 +98,9 @@ pre { background: var(--code-bg); padding: 10px; border-radius: 6px; overflow-x:
 .markdown > :first-child { margin-top: 0; }
 .markdown > :last-child { margin-bottom: 0; }
 .markdown a { color: var(--accent); }
+.markdown a.file-link { text-decoration: none; white-space: nowrap; }
+.markdown a.file-link code { color: var(--accent); border: 1px solid var(--border); }
+.markdown a.file-link:hover code { border-color: var(--accent); }
 .markdown code { background: var(--code-bg); padding: 1px 4px; border-radius: 4px; }
 .markdown pre code { background: none; padding: 0; }
 .markdown table { border-collapse: collapse; display: block; overflow-x: auto; }
@@ -107,8 +110,16 @@ pre { background: var(--code-bg); padding: 10px; border-radius: 6px; overflow-x:
 
 /* tool cards */
 .tool { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); font-size: 14px; }
-.tool summary { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; list-style: none; min-width: 0; }
-.tool summary::-webkit-details-marker { display: none; }
+.tool > summary, .tool-group > summary { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; list-style: none; min-width: 0; }
+.tool > summary::-webkit-details-marker, .tool-group > summary::-webkit-details-marker { display: none; }
+/* Kartu tool berurutan = satu grup, jarak antar kartu selalu 6px. */
+.tool-group { display: flex; flex-direction: column; gap: 6px; }
+.tool-group.collapsible { display: block; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); font-size: 14px; }
+.tool-group.collapsible > summary:hover { background: var(--bg); border-radius: 8px; }
+.tool-group-list { display: flex; flex-direction: column; gap: 6px; padding: 2px 8px 8px; }
+.tool-group-list .tool { background: var(--bg); }
+.chev { color: var(--muted); font-size: 13px; width: 12px; text-align: center; transition: transform 0.15s; flex: none; }
+details[open] > summary .chev { transform: rotate(90deg); }
 .tool-summary { color: var(--muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tool-status { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .tool-body { padding: 0 10px 10px; }
@@ -131,6 +142,7 @@ pre { background: var(--code-bg); padding: 10px; border-radius: 6px; overflow-x:
 .todos { border-top: 1px solid var(--border); background: var(--panel); padding: 8px 16px; font-size: 14px; }
 .todos summary { cursor: pointer; font-weight: 600; max-width: 780px; margin: 0 auto; }
 .todos ul { list-style: none; padding: 0; margin: 6px auto 0; max-width: 780px; max-height: 160px; overflow-y: auto; }
+.todos.done summary { font-weight: 500; color: var(--muted); }
 .todo.completed { color: var(--muted); text-decoration: line-through; }
 .todo.in_progress { font-weight: 600; }
 .banner { text-align: center; padding: 0 16px; }
@@ -146,4 +158,6 @@ pre { background: var(--code-bg); padding: 10px; border-radius: 6px; overflow-x:
   .menu { display: inline-block; }
   .messages { padding: 14px 16px; }
   .msg.human .bubble { max-width: 92%; }
+  .todos ul { max-height: 112px; }
+  .markdown a.file-link { white-space: normal; word-break: break-all; }
 }

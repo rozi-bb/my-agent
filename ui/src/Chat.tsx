@@ -1,14 +1,21 @@
 import type { BaseMessage } from "@langchain/core/messages";
 import { useStream, type AnyStream } from "@langchain/react";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { fileUrl, listFiles, type FileInfo } from "./api";
 import { Markdown } from "./Markdown";
 import { ApprovalCard, type HitlRequest } from "./Approval";
-import { ToolCard, type ToolCallView } from "./ToolCard";
+import { type ToolCallView } from "./ToolCard";
+import { ToolGroup } from "./ToolGroup";
 import { kind, textOf } from "./messages";
 
 type Todo = { content: string; status: "pending" | "in_progress" | "completed" };
 type AgentState = { messages: unknown[]; todos?: Todo[] };
+
+/** Satu baris tampilan chat: pesan user, teks agent, atau sederet tool call berurutan. */
+type ChatItem =
+  | { type: "human"; key: string; text: string }
+  | { type: "text"; key: string; text: string }
+  | { type: "tools"; key: string; calls: AiToolCall[] };
 
 type Props = {
   threadId: string | null;
@@ -66,6 +73,21 @@ export function Chat({ threadId, onThreadId, onRunEnd, onMenu }: Props) {
 
   const live = useMemo(() => new Map(stream.toolCalls.map((t) => [t.callId ?? t.id, t])), [stream.toolCalls]);
 
+  const items = useMemo(() => chatItems(stream.messages), [stream.messages]);
+
+  // Path file yang disebut agent (misalnya `/workspace/laporan.md`) → link download,
+  // hanya kalau file itu benar-benar ada di thread ini.
+  const fileHref = useCallback(
+    (raw: string): string | null => {
+      if (!currentThread) return null;
+      const path = raw.trim();
+      const bare = path.replace(/^\.?\//, "");
+      const found = files.find((f) => f.path === path || f.path === `/workspace/${bare}` || f.path === `/${bare}`);
+      return found ? fileUrl(currentThread, found.path) : null;
+    },
+    [files, currentThread],
+  );
+
   function toolView(call: AiToolCall): ToolCallView {
     const id = call.id ?? "";
     const result = results.get(id);
@@ -112,6 +134,8 @@ export function Chat({ threadId, onThreadId, onRunEnd, onMenu }: Props) {
   }
 
   const todos = stream.values?.todos ?? [];
+  const todosCompleted = todos.filter((t) => t.status === "completed").length;
+  const todosDone = todos.length > 0 && todosCompleted === todos.length;
   const error = sendError ?? (stream.error ? errorText(stream.error) : null);
 
   return (
@@ -153,25 +177,20 @@ export function Chat({ threadId, onThreadId, onRunEnd, onMenu }: Props) {
             <p className="muted">Riset, menulis, merangkum, atau bikin file. Agent akan minta izin dulu sebelum menyimpan memory.</p>
           </div>
         )}
-        {stream.messages.map((m, i) => {
-          const type = kind(m);
-          if (type === "human")
+        {items.map((item) => {
+          if (item.type === "human")
             return (
-              <div key={m.id ?? i} className="msg human">
-                <div className="bubble">{textOf(m)}</div>
+              <div key={item.key} className="msg human">
+                <div className="bubble">{item.text}</div>
               </div>
             );
-          if (type !== "ai") return null;
-          const calls = ((m as BaseMessage & { tool_calls?: AiToolCall[] }).tool_calls ?? []).filter((c) => c.name);
-          const text = textOf(m);
-          return (
-            <div key={m.id ?? i} className="msg ai">
-              {text && <Markdown text={text} />}
-              {calls.map((c) => (
-                <ToolCard key={c.id} stream={stream as unknown as AnyStream} call={toolView(c)} />
-              ))}
-            </div>
-          );
+          if (item.type === "text")
+            return (
+              <div key={item.key} className="msg ai">
+                <Markdown text={item.text} fileHref={fileHref} />
+              </div>
+            );
+          return <ToolGroup key={item.key} stream={stream as unknown as AnyStream} calls={item.calls.map(toolView)} />;
         })}
         {stream.isLoading && !lastIsStreamingText(stream.messages) && <div className="typing">Agent sedang bekerja…</div>}
         {stream.interrupts.map((intr) => (
@@ -180,9 +199,10 @@ export function Chat({ threadId, onThreadId, onRunEnd, onMenu }: Props) {
       </div>
 
       {todos.length > 0 && (
-        <details className="todos" open>
+        // Semua selesai → dilipat jadi satu baris (`key` berganti supaya <details> dipasang ulang).
+        <details key={todosDone ? "done" : "active"} className={`todos${todosDone ? " done" : ""}`} open={!todosDone}>
           <summary>
-            To-do ({todos.filter((t) => t.status === "completed").length}/{todos.length})
+            {todosDone ? `To-do selesai (${todosCompleted}/${todos.length}) ✓` : `To-do (${todosCompleted}/${todos.length})`}
           </summary>
           <ul>
             {todos.map((t, i) => (
@@ -218,6 +238,32 @@ export function Chat({ threadId, onThreadId, onRunEnd, onMenu }: Props) {
       </footer>
     </section>
   );
+}
+
+/**
+ * Pesan → baris tampilan. Tool call dari beberapa pesan AI berturut-turut digabung jadi
+ * satu grup; teks agent atau pesan user memutus grup. ToolMessage (hasil tool) tidak
+ * ditampilkan sendiri, hasilnya dibaca kartu tool lewat `tool_call_id`.
+ */
+function chatItems(messages: BaseMessage[]): ChatItem[] {
+  const items: ChatItem[] = [];
+  messages.forEach((m, i) => {
+    const type = kind(m);
+    const key = m.id ?? String(i);
+    if (type === "human") {
+      items.push({ type: "human", key, text: textOf(m) });
+      return;
+    }
+    if (type !== "ai") return;
+    const text = textOf(m);
+    if (text) items.push({ type: "text", key, text });
+    const calls = ((m as BaseMessage & { tool_calls?: AiToolCall[] }).tool_calls ?? []).filter((c) => c.name);
+    if (calls.length === 0) return;
+    const last = items.at(-1);
+    if (last?.type === "tools") last.calls.push(...calls);
+    else items.push({ type: "tools", key: `tools-${key}`, calls: [...calls] });
+  });
+  return items;
 }
 
 function lastIsStreamingText(messages: BaseMessage[]): boolean {

@@ -12,7 +12,7 @@ export type ToolCallView = {
   subagent?: SubagentDiscoverySnapshot;
 };
 
-const STATUS_LABEL: Record<ToolCallView["status"], string> = {
+export const STATUS_LABEL: Record<ToolCallView["status"], string> = {
   running: "berjalan",
   done: "selesai",
   error: "gagal",
@@ -34,8 +34,23 @@ const TOOL_LABEL: Record<string, string> = {
   execute: "Jalankan perintah",
 };
 
+/** Nama skill kalau tool ini membaca `/skills/<nama>/...`, selain itu null. */
+function skillName(call: Pick<ToolCallView, "name" | "args">): string | null {
+  const path = call.args.file_path;
+  if (call.name !== "read_file" || typeof path !== "string") return null;
+  return /^\/skills\/([^/]+)\//.exec(path)?.[1] ?? null;
+}
+
+/** Judul pendek tool untuk user, misalnya "Cari di web" atau "Pakai skill". */
+export function toolTitle(call: Pick<ToolCallView, "name" | "args">): string {
+  if (skillName(call)) return "Pakai skill";
+  return TOOL_LABEL[call.name] ?? call.name;
+}
+
 /** Ringkasan satu baris argumen tool, misalnya query pencarian atau path file. */
-function summary(call: ToolCallView): string {
+export function toolSummary(call: Pick<ToolCallView, "name" | "args">): string {
+  const skill = skillName(call);
+  if (skill) return skill;
   const a = call.args;
   const pick = a.query ?? a.url ?? a.file_path ?? a.path ?? a.pattern ?? a.description;
   if (typeof pick === "string") return pick;
@@ -49,14 +64,14 @@ export function ToolCard({ stream, call }: { stream: AnyStream; call: ToolCallVi
   const isTask = call.name === "task";
   const sub = call.subagent;
   const status = isTask && sub ? (sub.status === "complete" ? "done" : sub.status === "error" ? "error" : call.status) : call.status;
-  const title = isTask ? `Subagent ${String(call.args.subagent_type ?? sub?.name ?? "")}` : (TOOL_LABEL[call.name] ?? call.name);
+  const title = isTask ? `Subagent ${String(call.args.subagent_type ?? sub?.name ?? "")}` : toolTitle(call);
 
   return (
     <details className={`tool ${status}${isTask ? " subagent" : ""}`} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>
         <span className={`dot ${status}`} aria-hidden />
         <strong>{title}</strong>
-        <span className="tool-summary">{summary(call)}</span>
+        <span className="tool-summary">{toolSummary(call)}</span>
         <span className="tool-status">{STATUS_LABEL[status]}</span>
       </summary>
       {open && (

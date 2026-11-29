@@ -131,16 +131,19 @@ Cara pakai tiap sesi: **"Baca docs/roadmap.md, kerjakan task belum-tercentang be
 
 Sisa Tahap 2:
 - [ ] Langkah 18–19: tes alur bisnis dan keamanan
-- [ ] Langkah 20–23: VPS + domain + HTTPS, env production, backup, rilis
-- [ ] **(kamu)** Batasi pengeluaran di akun provider LLM, lalu bagikan ke 3–5 teman
+- [ ] ~~Langkah 20–23: VPS + domain + HTTPS, env production, backup, rilis~~ (dicoret: project pribadi, jalan di laptop saja, lihat Catatan 2026-11-29)
+- [ ] **(kamu)** Batasi pengeluaran di akun provider LLM
+- [ ] ~~Bagikan ke 3–5 teman~~ (dicoret: butuh server)
 
 ## Tahap 3 — Kembangkan bergantian
 
 - [ ] Fitur baru dari masukan user (balik ke Langkah 9)
-- [ ] Langkah 14: paket dan limit usage
-- [ ] Langkah 15: pembayaran
+- [ ] ⏸ Langkah 14: paket dan limit usage (ditahan dulu)
+- [ ] ⏸ Langkah 15: pembayaran (ditahan dulu)
 - [ ] Sandbox container untuk `execute` (`sandbox/`)
-- [ ] Langkah 24–26: kualitas agent, biaya per user vs harga paket, error dan uptime
+- [ ] Langkah 24: kualitas agent
+- [ ] ⏸ Langkah 25: biaya per user vs harga paket (ditahan dulu, ikut Langkah 14)
+- [ ] ~~Langkah 26: error dan uptime server~~ (dicoret: tidak ada server)
 
 ## Catatan
 
@@ -346,3 +349,8 @@ Milestone 8 (human-in-the-loop):
   - Skrip cek SDK lewat proxy Vite (mode dev): semua lolos, SSE tidak tertahan proxy.
 - Tes: unit 158 lolos, DB 38 lolos, `tsc` bersih, ruff bersih.
 - Belum: belum ada tes otomatis untuk komponen React (dicek manual + skrip SDK). Ganti password sendiri dan hapus thread belum ada di UI.
+
+### 2026-11-29 — tanpa VPS, kuota dan pembayaran ditahan
+- Ini project pribadi, jadi jalan di laptop saja. Semua yang butuh server dicoret: Langkah 20–23 (VPS, domain, HTTPS, env production, backup, rilis), bagikan ke teman, Langkah 26 (uptime).
+- Paket + limit usage (Langkah 14), pembayaran (Langkah 15), dan hitung biaya per paket (Langkah 25) **ditahan**, tidak dicoret. Bisa dilanjut kalau nanti mau dibuka ke orang lain.
+- Catatan lama yang menyebut "Langkah 20" (mis. wajib 1 worker) tetap berlaku untuk server lokal.

@@ -193,7 +193,9 @@ export function Chat({ threadId, title, onThreadId, onRunEnd }: Props) {
                       <MessageContent>
                         <Markdown text={item.text} fileHref={fileHref} />
                         {isAnswerEnd(items, i, stream.isLoading) && (
-                          <MessageFooter className="-mt-1 -ms-2 px-0">
+                          <MessageFooter className="-mt-1 px-0">
+                            {/* Jangan geser keluar baris (margin negatif): item scroller pakai
+                                content-visibility, jadi yang keluar batas terpotong. */}
                             <CopyButton text={item.text} />
                           </MessageFooter>
                         )}

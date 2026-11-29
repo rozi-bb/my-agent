@@ -15,6 +15,7 @@ import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
+from datetime import datetime
 
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
@@ -53,6 +54,19 @@ APP_TABLES_SQL = (
     CREATE INDEX IF NOT EXISTS threads_user_id_created_at
         ON threads (user_id, created_at DESC)
     """,
+    # Milestone 11 (login). Hash scrypt, bukan password asli (lihat server/auth.py).
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash text",
+    # Sesi login. Yang disimpan hash token-nya; token asli hanya ada di cookie user,
+    # jadi isi tabel ini bocor pun tidak bisa dipakai untuk login.
+    """
+    CREATE TABLE IF NOT EXISTS sessions (
+        token_hash text PRIMARY KEY,
+        user_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        expires_at timestamptz NOT NULL
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS sessions_user_id ON sessions (user_id)",
 )
 
 
@@ -121,7 +135,7 @@ async def ping(pool: Pool) -> None:
 
 async def get_or_create_user(pool: Pool, email: str) -> str:
     """`id` user untuk email ini (dibuat kalau belum ada). Email tidak peka huruf besar."""
-    email = email.strip().lower()
+    email = normalize_email(email)
     async with pool.connection() as conn:
         cur = await conn.execute(
             """
@@ -159,3 +173,84 @@ async def thread_owner(pool: Pool, thread_id: str) -> str | None:
         )
         row = await cur.fetchone()
     return None if row is None else str(row["user_id"])
+
+
+@dataclass(frozen=True)
+class User:
+    id: str
+    email: str
+
+
+@dataclass(frozen=True)
+class UserLogin:
+    user: User
+    password_hash: str | None
+
+
+def normalize_email(email: str) -> str:
+    return email.strip().lower()
+
+
+async def set_password_hash(pool: Pool, email: str, password_hash: str) -> User:
+    """Simpan hash password (user dibuat kalau belum ada)."""
+    email = normalize_email(email)
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            """
+            INSERT INTO users (email, password_hash) VALUES (%s, %s)
+            ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash
+            RETURNING id, email
+            """,
+            (email, password_hash),
+        )
+        row = await cur.fetchone()
+    assert row is not None
+    return User(id=str(row["id"]), email=row["email"])
+
+
+async def get_user_login(pool: Pool, email: str) -> UserLogin | None:
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            "SELECT id, email, password_hash FROM users WHERE email = %s",
+            (normalize_email(email),),
+        )
+        row = await cur.fetchone()
+    if row is None:
+        return None
+    user = User(id=str(row["id"]), email=row["email"])
+    return UserLogin(user=user, password_hash=row["password_hash"])
+
+
+async def create_session(
+    pool: Pool, user_id: str, token_hash: str, expires_at: datetime
+) -> None:
+    async with pool.connection() as conn:
+        await conn.execute(
+            "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (%s, %s, %s)",
+            (token_hash, user_id, expires_at),
+        )
+
+
+async def session_user(pool: Pool, token_hash: str) -> User | None:
+    """User pemilik sesi yang masih berlaku, atau None."""
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            """
+            SELECT u.id, u.email FROM sessions s JOIN users u ON u.id = s.user_id
+            WHERE s.token_hash = %s AND s.expires_at > now()
+            """,
+            (token_hash,),
+        )
+        row = await cur.fetchone()
+    return None if row is None else User(id=str(row["id"]), email=row["email"])
+
+
+async def delete_session(pool: Pool, token_hash: str) -> None:
+    async with pool.connection() as conn:
+        await conn.execute("DELETE FROM sessions WHERE token_hash = %s", (token_hash,))
+
+
+async def delete_user_sessions(pool: Pool, user_id: str) -> None:
+    """Keluarkan user dari semua perangkat (misal setelah password diganti)."""
+    async with pool.connection() as conn:
+        await conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))

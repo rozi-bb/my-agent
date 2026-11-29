@@ -18,6 +18,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.store.base import BaseStore
 from langgraph.types import Checkpointer
 
+from server import auth
 from server.db import StorageOpener, open_postgres, ping
 
 AgentFactory = Callable[[Checkpointer, BaseStore], CompiledStateGraph]
@@ -47,6 +48,9 @@ def create_app(
             yield
 
     app = FastAPI(title="my-agent", lifespan=lifespan)
+    # /auth/login, /auth/logout, /auth/me. Endpoint lain yang wajib login memakai
+    # dependency `auth.CurrentUser`; hanya /health yang terbuka.
+    app.include_router(auth.router)
 
     @app.get("/health")
     async def health(request: Request, response: Response) -> dict[str, str]:

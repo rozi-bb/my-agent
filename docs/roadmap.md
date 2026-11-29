@@ -99,9 +99,11 @@ Cara pakai tiap sesi: **"Baca docs/roadmap.md, kerjakan task belum-tercentang be
 - [x] Tes integrasi: memory user tetap ada setelah server restart
 
 ### Milestone 11: Login (Langkah 12)
-- [ ] Allowlist email dari env, sesi pakai cookie bertanda tangan
-- [ ] `POST /auth/login`, `POST /auth/logout`, dependency `current_user`
-- [ ] Unit test: email di luar allowlist ditolak, endpoint lain wajib login
+- [x] Allowlist email dari env (`ALLOWED_EMAILS`) + password per teman, sesi di tabel `sessions` (cookie HttpOnly)
+- [x] `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, dependency `current_user`
+- [x] Unit test: email di luar allowlist ditolak, endpoint lain wajib login
+- [x] Perintah admin `python -m server.admin set-password EMAIL`
+- [ ] **(kamu)** Isi `ALLOWED_EMAILS` di `.env`, lalu buat password untuk akunmu sendiri
 
 ### Milestone 12: Chat (Langkah 13)
 - [ ] `POST /chat` stream SSE (token, to-do, tool call, status subagent)
@@ -275,4 +277,14 @@ Milestone 8 (human-in-the-loop):
 - Ketemu saat tes: tracing LangSmith dari `.env` menguras model palsu (masalah lama dari M2). Tes DB ikut mematikan tracing.
 - Tes: 6 tes `-m db` (restart server: memory + isi chat tetap ada dan tidak bocor ke user lain; email unik tanpa peduli huruf besar; pemilik thread; thread wajib punya user). Unit test 121 lolos.
 - Belum: `users.id` (uuid) belum dipakai sebagai `Context.user_id`. Itu disambung di Milestone 11 (login).
+
+### 2026-11-29 — Milestone 11 (login) selesai
+- **Keputusan metode login (PRD bagian Login): email + password**, bukan Google. Alasan: tanpa daftar OAuth di Google Cloud, tanpa dependency baru (hash pakai `hashlib.scrypt` bawaan Python). Login hanya dengan email ditolak karena siapa pun yang tahu email teman bisa masuk.
+- Beda dari rencana awal: sesi **disimpan di tabel `sessions`**, bukan cookie bertanda tangan. Cookie hanya berisi token acak, database menyimpan hash SHA-256-nya. Untungnya: logout dan reset password benar-benar mematikan sesi, dan tidak perlu secret key untuk menandatangani cookie.
+- Password dibuat admin (`uv run python -m server.admin set-password EMAIL`): acak 16 karakter, tampil sekali di terminal, akun itu dikeluarkan dari semua perangkat. Belum ada endpoint ganti password sendiri.
+- Email dihapus dari `ALLOWED_EMAILS` → tidak bisa login dan sesi lamanya ikut ditolak (berlaku setelah server restart, karena env dibaca saat proses jalan).
+- Pesan gagal sama untuk email asing dan password salah; email asing tetap menjalankan scrypt (hash palsu) supaya waktunya mirip.
+- Cookie: HttpOnly, SameSite=Lax (penangkal CSRF), Secure kecuali `COOKIE_SECURE=false` (wajib di laptop karena http). Berlaku 30 hari.
+- Tes: 17 unit test baru (total 138) + 9 tes DB login (total 15). Dicoba manual di uvicorn: me 401 → login salah 401 → login benar 204 → me 200 → logout 204 → me 401. Akun percobaan sudah dihapus.
+- Belum: pembatas percobaan login (rate limit). Untuk sekarang aman karena password acak ±96 bit tidak bisa ditebak; masuk daftar Langkah 19.
 

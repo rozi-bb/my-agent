@@ -42,6 +42,7 @@ Folder yang belum ada dibuat saat task-nya muncul di roadmap.
 - Agent dirakit lewat `build_agent(model, checkpointer, store)` di `agent.py`. Memanggil agent langsung (test, eval, skrip) wajib kasih checkpointer + store dan `context=Context(user_id=...)`; `langgraph dev` menyediakan checkpointer + store sendiri.
 - Unit test yang menjalankan agent pakai model palsu di `tests/unit_tests/fakes.py`. Tracing dimatikan untuk unit test (`tests/unit_tests/conftest.py`) dan tes DB; tracing yang nyala ikut memanggil model palsu dan menghabiskan naskahnya.
 - Server memakai `server/db.py`: satu pool Postgres untuk checkpointer, store, dan tabel `users`/`threads`. Tanpa `DATABASE_URL` server menolak start (tidak ada fallback ke RAM).
+- Login: `server/auth.py`. Endpoint baru yang butuh user wajib pakai dependency `auth.CurrentUser`; `user.id` (uuid dari tabel `users`) yang dikirim ke agent sebagai `Context.user_id`. Akun dibuat lewat `uv run python -m server.admin set-password EMAIL`.
 - `execute` hanya muncul ke model kalau backend-nya sandbox. Backend default (StateBackend) tidak bisa menjalankan perintah.
 
 ## Workflow

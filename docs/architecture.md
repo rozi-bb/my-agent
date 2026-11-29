@@ -221,7 +221,7 @@ Peringkas percakapan bawaan aktif saat konteks mencapai 85% context window model
 | Method | Path | Fungsi | Langkah |
 |---|---|---|---|
 | GET | `/health` | cek server hidup | 10 |
-| POST | `/auth/...` | login | 12 |
+| POST | `/auth/login`, `/auth/logout` · GET `/auth/me` | login email + password (allowlist), sesi di tabel `sessions` | 12 |
 | GET | `/threads` | daftar chat milik user | 13 |
 | POST | `/chat` | kirim pesan, respons stream SSE | 13 |
 | POST | `/chat/{thread_id}/resume` | setuju/tolak interrupt | 13 |
@@ -236,7 +236,8 @@ Peringkas percakapan bawaan aktif saat konteks mencapai 85% context window model
 |---|---|---|
 | tabel checkpoint | state per thread | `AsyncPostgresSaver.setup()` |
 | tabel store | memory jangka panjang | `AsyncPostgresStore.setup()` |
-| `users` | akun | kita |
+| `users` | akun + hash password (scrypt) | kita |
+| `sessions` | hash token sesi, `user_id`, kedaluwarsa | kita |
 | `threads` | `thread_id`, `user_id`, judul, waktu dibuat | kita, untuk cek kepemilikan |
 | `usage_events` | `user_id`, `thread_id`, `run_id`, token masuk/keluar, biaya, waktu | kita |
 | `plans`, `subscriptions` | paket dan masa aktif | kita |

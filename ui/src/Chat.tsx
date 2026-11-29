@@ -15,7 +15,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
-import { Message, MessageContent } from "@/components/ui/message";
+import { Message, MessageContent, MessageFooter } from "@/components/ui/message";
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -30,6 +30,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
 import { fileUrl, listFiles, type FileInfo } from "./api";
 import { ApprovalCard, type HitlRequest } from "./Approval";
+import { CopyButton } from "./CopyButton";
 import { Files } from "./Files";
 import { Markdown } from "./Markdown";
 import { Todos, type Todo } from "./Todos";
@@ -177,7 +178,7 @@ export function Chat({ threadId, title, onThreadId, onRunEnd }: Props) {
                 </div>
               )}
               {empty && <Welcome onPick={(text) => { setDraft(text); inputRef.current?.focus(); }} />}
-              {items.map((item) => (
+              {items.map((item, i) => (
                 <MessageScrollerItem key={item.key} messageId={item.key} scrollAnchor={item.type === "human"}>
                   {item.type === "human" ? (
                     <Message align="end">
@@ -191,6 +192,11 @@ export function Chat({ threadId, title, onThreadId, onRunEnd }: Props) {
                     <Message>
                       <MessageContent>
                         <Markdown text={item.text} fileHref={fileHref} />
+                        {isAnswerEnd(items, i, stream.isLoading) && (
+                          <MessageFooter className="-mt-1 -ms-2 px-0">
+                            <CopyButton text={item.text} />
+                          </MessageFooter>
+                        )}
                       </MessageContent>
                     </Message>
                   ) : (
@@ -326,6 +332,18 @@ function chatItems(messages: BaseMessage[]): ChatItem[] {
     else items.push({ type: "tools", key: `tools-${key}`, calls: [...calls] });
   });
   return items;
+}
+
+/**
+ * Tombol salin hanya di teks agent terakhir sebelum pesan user berikutnya (bukan teks
+ * pengantar di antara tool), dan tidak muncul selama jawaban itu masih ditulis.
+ */
+function isAnswerEnd(items: ChatItem[], i: number, loading: boolean): boolean {
+  const rest = items.slice(i + 1);
+  const nextHuman = rest.findIndex((it) => it.type === "human");
+  const turnRest = nextHuman === -1 ? rest : rest.slice(0, nextHuman);
+  if (turnRest.some((it) => it.type === "text")) return false;
+  return !(loading && nextHuman === -1);
 }
 
 function lastIsStreamingText(messages: BaseMessage[]): boolean {

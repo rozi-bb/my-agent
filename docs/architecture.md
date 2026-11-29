@@ -57,30 +57,28 @@ Konsekuensi pilihan A:
 ## 4. Gambaran komponen
 
 ```mermaid
-flowchart LR
+flowchart TB
     U["User (browser)"] --> UI["UI React<br/>useStream"]
-    UI -->|"HTTPS + SSE<br/>/commands · /stream/events"| API["FastAPI server/<br/>login · thread · chat · file"]
-    API -->|"astream_events v3<br/>+ context user_id"| AG
-
-    subgraph AG["Deep agent (agent.py)"]
-        direction TB
-        P["System prompt<br/>instructions.md + /memories/profil.md"]
-        MW["Middleware<br/>to-do · tanggal hari ini<br/>batas per run: web_search 10 · task 3 · model 30"]
-        T["Tools<br/>web_search · fetch_url<br/>bawaan: file · write_todos · task"]
-        SA["Subagent<br/>general-purpose (bawaan)"]
-        PERM["Izin file<br/>.env ditolak · /skills/ hanya-baca<br/>tulis /memories/ minta izin user"]
-    end
-
-    AG --> LLM["DeepSeek API<br/>deepseek-v4-pro"]
-    AG --> BE["CompositeBackend"]
-    BE --> ST["StateBackend<br/>workspace per thread"]
-    BE --> MEM["StoreBackend /memories/<br/>namespace per user"]
-    BE --> SK["FilesystemBackend /skills/<br/>hanya-baca"]
-    API --> DB[("Postgres<br/>checkpoint · store · users · sessions · threads · usage_events")]
-    AG -.->|"checkpointer + store"| DB
-    AG -.->|"trace"| LS["LangSmith"]
+    UI -->|"HTTPS + SSE"| API["FastAPI server/<br/>login · thread · chat · file"]
     API -.->|"belum"| PAY["Cek kuota + payment gateway<br/>Langkah 14–15"]
+    API -->|"astream_events v3<br/>+ context user_id"| AG["Deep agent<br/>agent.py"]
+
+    AG --> P["System prompt<br/>instructions.md + profil.md"]
+    AG --> MW["Middleware<br/>to-do · tanggal hari ini<br/>batas: web_search 10 · task 3 · model 30"]
+    AG --> LLM["DeepSeek API<br/>deepseek-v4-pro"]
+    AG --> T["Tools<br/>web_search · fetch_url<br/>+ bawaan: file · write_todos · task"]
+    AG --> SA["Subagent<br/>general-purpose (bawaan)"]
+    AG --> PERM["Izin file<br/>.env ditolak · /skills/ hanya-baca<br/>tulis /memories/ minta izin user"]
+
+    PERM --> BE["CompositeBackend"]
+    BE --> ST["StateBackend<br/>workspace per thread"]
+    BE --> MEM["StoreBackend /memories/<br/>per user"]
+    BE --> SK["FilesystemBackend /skills/<br/>hanya-baca"]
     BE -.->|"belum (T3)"| SB["Sandbox container<br/>execute"]
+
+    AG -.->|"trace"| LS["LangSmith"]
+    API --> DB[("Postgres<br/>checkpoint · store · users<br/>sessions · threads · usage_events")]
+    AG -.->|"checkpointer + store"| DB
 ```
 
 Garis putus-putus berlabel "belum" artinya komponennya belum dibuat.

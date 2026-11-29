@@ -11,7 +11,7 @@
 | 2 | Bentuk agent | **Deep agent murni** | alurnya bebas; cek login/limit dilakukan backend sebelum agent jalan |
 | 3 | Agent dijalankan lewat apa | **A: graph dipanggil langsung di FastAPI** | gratis di production; Agent Server butuh license |
 | 4 | Backend file | **CompositeBackend** | workspace per thread, memory per user, skills hanya-baca |
-| 5 | Model | DeepSeek `deepseek-v4-pro` (utama), `deepseek-flash` (subagent) | murah; bisa diganti lewat env |
+| 5 | Model | DeepSeek `deepseek-v4-pro` (agent utama dan subagent) | murah; bisa diganti lewat env |
 | 6 | Human-in-the-loop | tulis `/memories/` dan `execute` | cegah memory diracuni; efek nyata |
 | 7 | Eksekusi kode | belum ada sampai T3, nanti sandbox container sendiri | menjalankan kode di server berbahaya |
 | 8 | Database | Postgres: checkpointer + store + tabel aplikasi | satu database untuk semua |
@@ -31,7 +31,6 @@ Konsekuensinya lebih lambat dan lebih boros token. Mitigasinya:
 
 - `instructions.md` menyuruh agent menjawab pertanyaan singkat langsung, tanpa to-do dan tanpa file.
 - Batas per run (bagian 6.8).
-- Subagent memakai model lebih murah.
 
 ## 2. Bentuk agent: deep agent murni
 
@@ -64,7 +63,7 @@ flowchart LR
     API -->|"astream + context user_id"| AG["Deep agent<br/>agent.py"]
     AG --> LLM["DeepSeek API"]
     AG --> T["Tools<br/>web_search · fetch_url"]
-    AG --> SA["Subagent<br/>researcher"]
+    AG --> SA["Subagent<br/>general-purpose (bawaan)"]
     AG --> BE["CompositeBackend"]
     BE --> ST["StateBackend<br/>workspace per thread"]
     BE --> MEM["StoreBackend /memories/<br/>namespace per user"]
@@ -120,9 +119,7 @@ Di deep agent, loop berpikir → panggil tool → ulang sudah bawaan. Yang dides
 | Nama | Model | Tools | Hasil yang dikembalikan |
 |---|---|---|---|
 | `general-purpose` | sama dengan agent utama | sama dengan agent utama | otomatis ada (bawaan) |
-| `researcher` | `deepseek-flash` | `web_search`, `fetch_url` | ringkasan ≤ 300 kata + daftar link sumber |
 
-- `researcher` dibuat hanya kalau trace menunjukkan hasil riset memenuhi konteks agent utama.
 - Subagent mewarisi `interrupt_on` dan `permissions` agent utama kalau tidak diatur sendiri. Jadi aturan izin tetap berlaku walaupun tugas dilempar ke subagent. Tetap dites di Langkah 19.
 
 ### 6.3 Skills
@@ -209,8 +206,7 @@ Peringkas percakapan bawaan aktif saat konteks mencapai 85% context window model
 
 ### 6.9 Model
 
-- `AGENT_MODEL` (default `deepseek:deepseek-v4-pro`) untuk agent utama.
-- `SUBAGENT_MODEL` (default `deepseek:deepseek-flash`) untuk subagent.
+- `AGENT_MODEL` (default `deepseek:deepseek-v4-pro`) untuk agent utama dan subagent `general-purpose`.
 - Ganti provider cukup ubah env + tambah paket integrasinya, tanpa ubah kode.
 
 ## 7. Backend dan data (Langkah 10–15)

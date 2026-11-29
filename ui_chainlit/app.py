@@ -150,7 +150,11 @@ class ChainlitView:
 
     async def tool_start(self, call: ToolCall) -> None:
         await self._close_answer()
-        parent_id = None
+        # Chainlit menjalankan `on_message` di dalam step "run"; cl.Message otomatis masuk
+        # ke run itu, cl.Step tidak. Tanpa induk yang sama, semua kartu tool tergambar
+        # SESUDAH semua teks jawaban.
+        run = cl.context.current_step
+        parent_id = run.id if run else None
         # Tool di dalam subagent ditaruh di bawah kartu subagent-nya. Kalau ada beberapa
         # subagent paralel, LangGraph tidak memberi tahu yang mana, jadi taruh di luar.
         if call.namespace and len(self.open_tasks) == 1:

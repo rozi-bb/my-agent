@@ -157,7 +157,7 @@ Tujuan: membandingkan Chainlit (UI chat berbasis Python) dengan UI React + `useS
 - [x] File hasil di `/workspace` tampil sebagai `cl.File` yang bisa di-download
 - [x] (Opsional) Riwayat thread lama di sidebar Chainlit. Butuh data layer Chainlit, jadi kalau perlu dependency lagi, bilang dulu → data layer sendiri (`ui_chainlit/data_layer.py`), tanpa dependency baru: daftar chat dari tabel `threads`, isi dari checkpoint, jadi riwayatnya SAMA dengan UI React
 - [x] Unit test pakai model palsu: login, stream, izin, stop
-- [ ] Tes di browser pakai DeepSeek, skenarionya sama dengan M13b: riset + file, izin + reload, subagent + stop, lebar HP 375px
+- [x] Tes di browser pakai DeepSeek, skenarionya sama dengan M13b: riset + file, izin + reload, subagent + stop, lebar HP 375px
 - [ ] Catat perbandingannya di Catatan: jumlah baris kode, fitur yang ada dan tidak, tampilan, seberapa gampang diubah. Lalu putuskan: tetap React, pindah ke Chainlit, atau pakai dua-duanya
 
 ## Catatan
@@ -384,3 +384,36 @@ Milestone 8 (human-in-the-loop):
 - Keputusan M13 (React + `useStream`) tetap berlaku. Chainlit dibuat sebagai UI kedua, khusus untuk perbandingan.
 - Chainlit memanggil `build_agent` langsung, tidak lewat endpoint `/threads/...`. Akibatnya kode stream, izin, stop, dan hitung token ditulis ulang pakai cara Chainlit. Biaya ini sengaja ikut dibandingkan.
 - Agent, database, akun, dan sandbox tetap sama, jadi perbedaannya hanya di sisi UI.
+
+### 2026-11-29 — Chainlit selesai dicoba, perbandingan dengan React (Milestone 14)
+Dicoba di browser dengan DeepSeek, akun yang sama dengan UI React (port 8200, `/chat`):
+- Riset + file: "Cari 2 berita AI terbaru..." → kartu `web_search` mengalir live → `write_file` → "File hasil: berita-ai.md" bisa di-download.
+- Izin: "Tolong ingat: ...bullet point" → kartu izin `write_file /memories/profil.md` → Tolak → "⛔ Ditolak", agent menjawab tidak jadi menyimpan. Memory tidak berubah.
+- Izin + reload: minta diingat lagi → kartu izin → reload → buka chat dari sidebar → "Masih ada izin yang belum dijawab" + kartu yang sama → Tolak → agent lanjut menjawab.
+- Subagent + Stop: kartu subagent muncul → Stop → "Dihentikan.", kartu yang terbuka ditutup. (DeepSeek sempat salah argumen `prompt` di `task`, lalu membetulkan sendiri; bukan masalah UI.)
+- Riwayat: chat lama dari React ("Riset 3 framework agent AI") dan chat baru dari Chainlit terbuka dari sidebar dengan isi, kartu tool, to-do, dan file yang sama. 3 chat baru dari Chainlit tercatat di tabel `threads` akun yang sama, jadi juga muncul di sidebar React.
+- Lebar HP 375px: tanpa scroll ke samping.
+- Bug yang ketemu dan sudah dibetulkan: kartu tool tergambar di bawah SEMUA teks jawaban (Chainlit membungkus `on_message` dalam step "run"; `cl.Message` masuk ke run itu, `cl.Step` tidak). Sekarang kartu tool dipasang ke run yang sama.
+
+Perbandingan (agent, DB, akun, sandbox sama):
+
+| | React + `useStream` | Chainlit |
+|---|---|---|
+| Kode UI | ±870 baris TSX + CSS (`ui/src`) | ±390 baris (`app.py`) + config |
+| Kode pendukung | ±1.160 baris endpoint chat (`server/protocol.py`, `server/threads.py`), juga dipakai skrip cek SDK | ±810 baris (`runner.py` = tulis ulang stream/izin/stop/token, `data_layer.py`, `history.py`) |
+| Bahasa | 1 bahasa backend (Python) + TypeScript/React | Python saja |
+| Bahasa UI | Indonesia semua | Campur: tulisan bawaan Chainlit Inggris ("Type your message here...", "Used ..."). Chainlit tidak punya terjemahan `id`, harus bikin file sendiri |
+| Subagent paralel | Tiap subagent punya kartu sendiri dengan isi live | Isi subagent hanya rapi kalau 1 subagent jalan; kalau paralel, tool-nya ditaruh di luar kartu |
+| Tolak izin | Bisa kasih alasan ke agent | Hanya tombol Setujui/Tolak |
+| Izin + reload | Reload tetap di chat yang sama, kartu izin masih ada | Reload membuka chat baru (alamat tidak berisi id chat selama chat berjalan); kartu izin muncul lagi setelah chat dipilih dari sidebar |
+| Fitur gratis | – | Ganti nama + cari chat di sidebar, tema terang/gelap, tombol salin, 👍/👎 (tombolnya ada tapi tidak disimpan) |
+| Hapus chat | Belum ada | Tombol ada, tapi ditolak (pesan error) |
+| Tampilan | Diatur penuh sesuai selera | Rapi tanpa usaha, tapi bentuknya ikut Chainlit; ubah lewat config/CSS terbatas |
+| Gampang diubah | Bebas, tapi tiap fitur = kerja frontend + endpoint | Cepat untuk hal yang disediakan Chainlit; yang tidak disediakan harus akal-akalan (urutan run, data layer, resume) |
+| Dependency | Node + npm untuk build | `chainlit` di venv terpisah (bentrok `mcp` dengan grup `dev`) |
+| Tes | Unit server + skrip SDK + manual | 15 unit (venv utama) + 9 tes Chainlit (`make test-chainlit`) |
+
+- Inti bedanya: Chainlit lebih sedikit kode dan cepat jadi, tapi fitur yang tidak disediakan Chainlit (subagent paralel, alasan tolak, bahasa) susah ditambah. React lebih banyak kode, tapi semua bisa diatur.
+- Biaya merawat dua UI: logika run ada di dua tempat (`server/protocol.py` dan `ui_chainlit/runner.py`). Tiap perubahan agent yang menyentuh stream/izin harus dicek di dua-duanya.
+- Rekomendasi: tetap React sebagai UI utama. Chainlit disimpan sebagai pembanding, tidak dikembangkan lagi.
+- Keputusan: **menunggu kamu** (tetap React / pindah ke Chainlit / pakai dua-duanya).

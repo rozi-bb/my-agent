@@ -91,12 +91,12 @@ Cara pakai tiap sesi: **"Baca docs/roadmap.md, kerjakan task belum-tercentang be
 - Fungsi pembuat agent yang menerima checkpointer dan store sudah ada sejak M3 (`build_agent`).
 
 ### Milestone 10: Postgres (Langkah 11)
-- [ ] **(kamu)** Nyalakan OrbStack/Docker (sekarang mati)
-- [ ] `docker-compose.yml` Postgres lokal + `DATABASE_URL` di `.env.example`
-- [ ] Dependency `langgraph-checkpoint-postgres` + `psycopg`
-- [ ] `server/db.py`: `AsyncPostgresSaver` + `AsyncPostgresStore` + `setup()` di lifespan
-- [ ] Tabel aplikasi `users` + `threads` (sisanya menyusul di Tahap 3)
-- [ ] Tes integrasi: memory user tetap ada setelah server restart
+- [x] **(kamu)** Nyalakan OrbStack/Docker (sekarang mati)
+- [x] `docker-compose.yml` Postgres lokal + `DATABASE_URL` di `.env.example`
+- [x] Dependency `langgraph-checkpoint-postgres` + `psycopg`
+- [x] `server/db.py`: `AsyncPostgresSaver` + `AsyncPostgresStore` + `setup()` di lifespan
+- [x] Tabel aplikasi `users` + `threads` (sisanya menyusul di Tahap 3)
+- [x] Tes integrasi: memory user tetap ada setelah server restart
 
 ### Milestone 11: Login (Langkah 12)
 - [ ] Allowlist email dari env, sesi pakai cookie bertanda tangan
@@ -263,4 +263,16 @@ Milestone 8 (human-in-the-loop):
 - `GET /health` → `{"status": "ok", "agent": "ready"}`. Dicoba dengan uvicorn sungguhan: 200, `/docs` juga 200.
 - 4 unit test baru (`tests/unit_tests/test_server.py`), total 119 lolos.
 - Milestone 10 terblokir: Docker (OrbStack) sedang mati.
+
+### 2026-11-29 — Milestone 10 (Postgres) selesai
+- `docker-compose.yml`: Postgres 16 di `127.0.0.1:5442` (5432 dan 5439 dipakai project lain), database `my_agent` (dev) + `my_agent_test` (tes). Password lokal `my_agent_dev`, hanya untuk laptop.
+- Port `make server` pindah ke 8100, karena 8000 dipakai container project lain.
+- Dependency baru: `langgraph-checkpoint-postgres` 3.2.1, `psycopg[binary,pool]` 3.3.9.
+- `server/db.py`: satu `AsyncConnectionPool` (maks 10) dipakai bersama `AsyncPostgresSaver`, `AsyncPostgresStore`, dan tabel `users`/`threads`. `setup()` dijalankan tiap start (aman diulang, sudah dites).
+- Tanpa `DATABASE_URL` server menolak start. Sengaja tanpa fallback ke RAM supaya data user tidak hilang diam-diam.
+- `/health` sekarang ikut cek database: 503 + `"db": "error"` kalau Postgres mati, detail error tidak dikirim.
+- Ketemu saat tes manual: setelah Postgres restart, koneksi lama di pool rusak dan `/health` tetap 503. Diperbaiki dengan `check=AsyncConnectionPool.check_connection`; sekarang pulih sendiri.
+- Ketemu saat tes: tracing LangSmith dari `.env` menguras model palsu (masalah lama dari M2). Tes DB ikut mematikan tracing.
+- Tes: 6 tes `-m db` (restart server: memory + isi chat tetap ada dan tidak bocor ke user lain; email unik tanpa peduli huruf besar; pemilik thread; thread wajib punya user). Unit test 121 lolos.
+- Belum: `users.id` (uuid) belum dipakai sebagai `Context.user_id`. Itu disambung di Milestone 11 (login).
 

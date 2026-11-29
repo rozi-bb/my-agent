@@ -1,0 +1,27 @@
+# Postgres untuk development lokal saja. Production diatur di Langkah 20-21.
+# Nyalakan: `make db` (= docker compose up -d --wait)
+name: my-agent
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: my_agent
+      # Password lokal saja (port hanya dibuka ke 127.0.0.1). Production pakai password lain.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-my_agent_dev}
+      POSTGRES_DB: my_agent
+    ports:
+      # 5442, bukan 5432: port 5432 di laptop ini sudah dipakai project lain.
+      - "127.0.0.1:5442:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Dijalankan sekali saat volume masih kosong: bikin database terpisah untuk test.
+      - ./server/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U my_agent -d my_agent"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:

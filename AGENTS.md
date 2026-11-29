@@ -7,9 +7,11 @@ Konteks: `docs/prd.md` · Desain: `docs/architecture.md` · Task: `docs/roadmap.
 ## Commands
 - Install:   `uv sync`
 - Dev:       `uv run langgraph dev`
-- Server:    `make server` (FastAPI `server/`, cek `curl localhost:8000/health`)
+- Database:  `make db` (Postgres lokal di port 5442, lewat docker compose)
+- Server:    `make server` (FastAPI `server/`, cek `curl localhost:8100/health`)
 - Test:      `uv run pytest -q` (unit saja, tanpa panggil API)
 - Integrasi: `uv run pytest -q -m integration` (panggil API asli, pakai token)
+- Tes DB:    `make test-db` (butuh `make db`, tanpa LLM)
 - Lint:      `uv run ruff check .` · Format: `uv run ruff format .`
 - Dataset eval: `uv run python -m evals.dataset` (upload/sinkron kasus PRD #15 ke LangSmith)
 - Eval:      `uv run python -m evals.run_eval [--stage tools] [--repetitions 1] [--cases 1,2]` (panggil API asli, pakai token)
@@ -38,7 +40,8 @@ Folder yang belum ada dibuat saat task-nya muncul di roadmap.
 - deepagents yang dipakai versi 0.7.x terbaru: `write_todos` tidak bawaan lagi, dipasang lewat `TodoListMiddleware` di `agent.py`.
 - Default `recursion_limit` dari `create_deep_agent` adalah 9999. Batas per run kita set sendiri (lihat PRD #13).
 - Agent dirakit lewat `build_agent(model, checkpointer, store)` di `agent.py`. Memanggil agent langsung (test, eval, skrip) wajib kasih checkpointer + store dan `context=Context(user_id=...)`; `langgraph dev` menyediakan checkpointer + store sendiri.
-- Unit test yang menjalankan agent pakai model palsu di `tests/unit_tests/fakes.py`. Tracing dimatikan untuk unit test (`tests/unit_tests/conftest.py`).
+- Unit test yang menjalankan agent pakai model palsu di `tests/unit_tests/fakes.py`. Tracing dimatikan untuk unit test (`tests/unit_tests/conftest.py`) dan tes DB; tracing yang nyala ikut memanggil model palsu dan menghabiskan naskahnya.
+- Server memakai `server/db.py`: satu pool Postgres untuk checkpointer, store, dan tabel `users`/`threads`. Tanpa `DATABASE_URL` server menolak start (tidak ada fallback ke RAM).
 - `execute` hanya muncul ke model kalau backend-nya sandbox. Backend default (StateBackend) tidak bisa menjalankan perintah.
 
 ## Workflow

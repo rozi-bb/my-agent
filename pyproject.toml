@@ -10,7 +10,9 @@ dependencies = [
     "httpx>=0.28",
     "langchain-deepseek>=1.2.0",
     "langgraph>=1.2.11",
+    "langgraph-checkpoint-postgres>=3.2.1",
     "langsmith>=0.11.1",
+    "psycopg[binary,pool]>=3.3.9",
     "python-dotenv>=1.2.3",
     "uvicorn>=0.55.0",
 ]
@@ -31,9 +33,10 @@ package = false
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-addopts = "-m 'not integration'"
+addopts = "-m 'not integration and not db'"
 markers = [
     "integration: memanggil API asli (LLM, web search). Butuh key di .env dan memakai token.",
+    "db: butuh Postgres lokal (`make db`). Tanpa LLM, tanpa token.",
 ]
 # Warning dari dalam library (bukan kode kita), supaya output test tetap bersih.
 filterwarnings = ["ignore::DeprecationWarning:langsmith.*"]

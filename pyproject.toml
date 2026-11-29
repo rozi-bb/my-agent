@@ -39,7 +39,11 @@ markers = [
     "db: butuh Postgres lokal (`make db`). Tanpa LLM, tanpa token.",
 ]
 # Warning dari dalam library (bukan kode kita), supaya output test tetap bersih.
-filterwarnings = ["ignore::DeprecationWarning:langsmith.*"]
+filterwarnings = [
+    "ignore::DeprecationWarning:langsmith.*",
+    # `astream_events(version="v3")` (dipakai server/threads.py) masih berlabel beta.
+    "ignore:The v3 streaming protocol",
+]
 
 [tool.ruff]
 target-version = "py311"

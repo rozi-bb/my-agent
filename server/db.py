@@ -180,6 +180,30 @@ async def create_thread(pool: Pool, user_id: str, title: str = "") -> str:
     return str(row["id"])
 
 
+async def ensure_thread(
+    pool: Pool, thread_id: str, user_id: str, title: str = ""
+) -> str | None:
+    """Buat thread dengan id dari browser kalau belum ada. Hasil: `user_id` pemiliknya.
+
+    `useStream` membuat id thread sendiri (uuid acak) sebelum pesan pertama dikirim.
+    Kalau id itu sudah dipakai user lain, pemilik lama tetap (tidak ditimpa); pemanggil
+    wajib membandingkan hasilnya dengan user yang login. None kalau id bukan uuid.
+    """
+    try:
+        uuid.UUID(thread_id)
+    except ValueError:
+        return None
+    async with pool.connection() as conn:
+        await conn.execute(
+            """
+            INSERT INTO threads (id, user_id, title) VALUES (%s, %s, %s)
+            ON CONFLICT (id) DO NOTHING
+            """,
+            (thread_id, user_id, title),
+        )
+    return await thread_owner(pool, thread_id)
+
+
 async def thread_owner(pool: Pool, thread_id: str) -> str | None:
     """`user_id` pemilik thread, atau None kalau thread tidak ada."""
     try:

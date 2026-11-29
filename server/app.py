@@ -18,8 +18,9 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.store.base import BaseStore
 from langgraph.types import Checkpointer
 
-from server import auth, chat
+from server import auth, threads
 from server.db import StorageOpener, open_postgres, ping
+from server.protocol import SessionRegistry
 
 AgentFactory = Callable[[Checkpointer, BaseStore], CompiledStateGraph]
 
@@ -45,16 +46,17 @@ def create_app(
         async with open_storage() as storage:
             app.state.storage = storage
             app.state.agent = make_agent(storage.checkpointer, storage.store)
-            app.state.runs = chat.RunRegistry()
+            # Run aktif + penampung event per thread (server/protocol.py).
+            app.state.sessions = SessionRegistry()
             yield
             # Hentikan run yang masih jalan sebelum pool ditutup, supaya tokennya tercatat.
-            await app.state.runs.cancel_all()
+            await app.state.sessions.cancel_all()
 
     app = FastAPI(title="my-agent", lifespan=lifespan)
     # /auth/login, /auth/logout, /auth/me. Endpoint lain yang wajib login memakai
     # dependency `auth.CurrentUser`; hanya /health yang terbuka.
     app.include_router(auth.router)
-    app.include_router(chat.router)
+    app.include_router(threads.router)
 
     @app.get("/health")
     async def health(request: Request, response: Response) -> dict[str, str]:

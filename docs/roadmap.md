@@ -113,7 +113,21 @@ Cara pakai tiap sesi: **"Baca docs/roadmap.md, kerjakan task belum-tercentang be
 - [x] Catat token semua pesan AI (termasuk subagent) ke `usage_events`
 
 ### Milestone 13: UI (Langkah 16)
-- [ ] Putuskan UI (Chainlit atau HTML polos), lalu pecah task-nya
+- [x] Putuskan UI: React + `useStream` (`@langchain/react`). Server kita bicara Agent Streaming Protocol v2 supaya hook bawaan LangChain bisa dipakai apa adanya (`HttpAgentServerAdapter`)
+
+#### Milestone 13a: Server bicara protokol `useStream`
+- [x] `server/protocol.py`: `astream_events(version="v3")` → event protokol (pesan jadi JSON, `lifecycle` run, `input.requested` untuk izin), penampung event per thread + replay `since`, filter channel/namespace/depth
+- [x] `POST /threads/{id}/commands`: `run.start`, `input.respond` (thread baru dibuat saat pesan pertama, milik orang lain → 404)
+- [x] `POST /threads/{id}/stream/events` (SSE per thread), `GET /threads/{id}/state` (riwayat), `POST /threads/{id}/runs/{run_id}/cancel`
+- [x] Timeout 5 menit, 1 run per thread, catat token ke `usage_events` tetap jalan
+- [x] Download file hasil: `GET /threads/{id}/files` (daftar) + `GET /threads/{id}/files/content?path=...` (isi)
+- [x] Hapus `/chat` lama + `server/stream.py`, tes unit + DB, cek dengan `useStream` asli (Node) + DeepSeek
+
+#### Milestone 13b: UI React
+- [ ] `ui/` Vite + React + TypeScript (dependency npm sudah diizinkan), proxy ke FastAPI saat dev, hasil build disajikan FastAPI
+- [ ] Halaman login + daftar thread + chat (token mengalir, Markdown)
+- [ ] To-do list, kartu tool call + subagent, tombol setuju/tolak izin, tombol stop
+- [ ] Link download file hasil
 
 Sisa Tahap 2:
 - [ ] Langkah 18–19: tes alur bisnis dan keamanan
@@ -300,3 +314,20 @@ Milestone 8 (human-in-the-loop):
 - Tes: 6 unit test stream baru (total 144) + 11 tes DB chat (total 26).
 - Belum: endpoint riwayat pesan per thread (`GET /threads/{id}/messages`) dan download file hasil. Keduanya dibutuhkan UI, masuk Milestone 13.
 
+### 2026-11-29 — Milestone 13a (server bicara protokol `useStream`) selesai
+- Keputusan UI: React + `useStream` (`@langchain/react` 1.3.0), bukan Chainlit / HTML polos. Supaya hook bawaan bisa dipakai apa adanya, server kita meniru sebagian Agent Server: Agent Streaming Protocol v2 lewat `HttpAgentServerAdapter`. Format dicek langsung dari kode SDK (`@langchain/langgraph-sdk` 1.17.0), bukan tebakan.
+- `/chat` lama + `server/stream.py` dihapus, diganti `server/protocol.py` (event v3 → event protokol, hitung token, penampung event per thread) dan `server/threads.py` (endpoint). Python tanpa dependency baru. npm (diizinkan): `@langchain/react`, `@langchain/langgraph-sdk` (ditulis eksplisit karena skrip cek memakainya langsung), `@langchain/core`, `react`, `react-dom`, `typescript`, `vite`.
+- Perubahan perilaku dibanding M12:
+  - `thread_id` dibuat browser (SDK), thread dicatat di tabel `threads` saat pesan pertama.
+  - Menutup tab **tidak** menghentikan run lagi. Event disimpan per thread (maks 20.000, sesi dibuang setelah 10 menit diam), buka lagi → diputar ulang.
+  - Stop → lifecycle `interrupted` (protokol tidak punya "cancelled"); di `usage_events` statusnya tetap `cancelled`.
+  - Izin yang belum dijawab dikirim ulang sebagai `input.requested` saat stream dibuka, termasuk setelah server restart (SDK hanya bisa menjawab izin yang datang lewat stream).
+  - Setelah stop, `next` di `/state` disembunyikan; kalau tidak, UI yang di-reload berputar terus.
+  - `POST /threads/{id}/history` sengaja mengembalikan `[]` (belum perlu fitur riwayat checkpoint).
+- Ketemu saat cek SDK: isi pesan AI di state bisa berupa daftar blok `[{type:"text", text}]`, bukan string. Tes membandingkan teksnya saja.
+- Tes endpoint pakai uvicorn asli di port acak: `httpx.ASGITransport` menahan seluruh respons SSE sampai selesai.
+- Cek dengan SDK asli (`ui/scripts/check-protocol.mjs`, Node tanpa browser):
+  - Model palsu: semua cek lolos (to-do, tool call, subagent, izin bertahan setelah reload lalu disetujui).
+  - DeepSeek: jawaban mengalir 4 potongan dalam 1,6 detik; izin `write_file /memories/profil.md` → reload → setujui → "Sudah kucatat…"; esai dihentikan di ±61 karakter, state server ikut bersih, pesan berikutnya jalan. Token tercatat: done 7.594, interrupted 15.346, done 7.827, cancelled 7.821, done 8.516 (input).
+- Tes: 18 unit test protokol baru (total 156, unit test stream lama dihapus) + 23 tes DB endpoint (total 38). Ruff bersih.
+- Belum: npm memblokir skrip install `esbuild` (dipakai Vite) — dicek di M13b. Tetap 1 worker, belum ada rate limit login.

@@ -43,7 +43,9 @@ Folder yang belum ada dibuat saat task-nya muncul di roadmap.
 - Unit test yang menjalankan agent pakai model palsu di `tests/unit_tests/fakes.py`. Tracing dimatikan untuk unit test (`tests/unit_tests/conftest.py`) dan tes DB; tracing yang nyala ikut memanggil model palsu dan menghabiskan naskahnya.
 - Server memakai `server/db.py`: satu pool Postgres untuk checkpointer, store, dan tabel `users`/`threads`. Tanpa `DATABASE_URL` server menolak start (tidak ada fallback ke RAM).
 - Login: `server/auth.py`. Endpoint baru yang butuh user wajib pakai dependency `auth.CurrentUser`; `user.id` (uuid dari tabel `users`) yang dikirim ke agent sebagai `Context.user_id`. Akun dibuat lewat `uv run python -m server.admin set-password EMAIL`.
-- Chat: `server/chat.py` (endpoint + run aktif) dan `server/stream.py` (stream agent → event SSE + hitung token). Run aktif disimpan di memori proses, jadi uvicorn wajib 1 worker. Tes endpoint chat pakai `DelegatingModel` di `tests/integration_tests/test_chat_api.py` karena agent server dirakit sekali saat start.
+- Chat: server bicara Agent Streaming Protocol v2 supaya `useStream` (`@langchain/react`) bisa dipakai apa adanya. `server/protocol.py` = `astream_events(version="v3")` → event protokol + hitung token + penampung event per thread (`ThreadSession`). `server/threads.py` = endpoint `/threads/...` (commands, stream/events, state, cancel, files). Sesi + run aktif disimpan di memori proses, jadi uvicorn wajib 1 worker.
+- Tes endpoint chat (`tests/integration_tests/test_threads_api.py`) menjalankan uvicorn asli di port acak, karena `httpx.ASGITransport` menahan seluruh respons SSE sampai selesai. Model pakai `DelegatingModel` karena agent server dirakit sekali saat start.
+- Cek dengan SDK `useStream` asli (Node, tanpa browser): `cd ui && API_URL=... CHECK_EMAIL=... CHECK_PASSWORD=... npm run check:protocol` (`CHECK_MODE=fake` untuk server tes bermodel palsu).
 - `execute` hanya muncul ke model kalau backend-nya sandbox. Backend default (StateBackend) tidak bisa menjalankan perintah.
 
 ## Workflow

@@ -15,7 +15,7 @@
 | 6 | Human-in-the-loop | tulis `/memories/` dan `execute` | cegah memory diracuni; efek nyata |
 | 7 | Eksekusi kode | belum ada sampai T3, nanti sandbox container sendiri | menjalankan kode di server berbahaya |
 | 8 | Database | Postgres: checkpointer + store + tabel aplikasi | satu database untuk semua |
-| 9 | UI | diputuskan di Langkah 16, condong ke Chainlit | `useStream` dibuat untuk Agent Server, jalur kita FastAPI |
+| 9 | UI | React + `useStream` (`@langchain/react`) | server FastAPI kita bicara Agent Streaming Protocol v2, jadi hook bawaan bisa dipakai apa adanya |
 
 ## 1. Perlu deep agent?
 
@@ -78,23 +78,22 @@ flowchart LR
 
 ## 5. Alur satu permintaan
 
-1. UI mengirim pesan + `thread_id` ke `POST /chat` (respons berupa stream SSE).
+1. UI (`useStream`) membuat `thread_id` sendiri, membuka `POST /threads/{id}/stream/events` (SSE), lalu mengirim pesan lewat `POST /threads/{id}/commands` (`run.start`).
 2. FastAPI cek login → cek `thread_id` milik user ini → cek sisa kuota paket. Kalau kuota habis, ditolak **sebelum** agent jalan.
 3. FastAPI memanggil agent:
 
    ```python
-   agent.astream(
+   agent.astream_events(
        {"messages": [{"role": "user", "content": text}]},
        # recursion_limit tidak perlu diisi: rem 300 sudah dipasang di agent.py
-       config={"configurable": {"thread_id": thread_id}},
+       config={"configurable": {"thread_id": thread_id}, "run_id": run_id},
        context=Context(user_id=user.id),
-       stream_mode=["messages", "updates"],
-       subgraphs=True,  # supaya event dari subagent ikut terkirim
+       version="v3",  # event sudah per channel + namespace (subagent ikut)
    )
    ```
 
-4. Yang di-stream ke UI: token jawaban, update to-do list, tool call, dan status subagent. Daftar event lengkap ada di docstring `server/stream.py`.
-5. Kalau agent minta izin (interrupt): UI menampilkan tombol setuju/tolak → `POST /chat/{thread_id}/resume` → agent dilanjutkan dengan `Command(resume={"decisions": [...]})`.
+4. `server/protocol.py` menerjemahkan event v3 jadi event protokol (`messages`, `tools`, `values`, `lifecycle`, `input`), menyimpannya di penampung per thread, dan mengirimnya ke semua stream yang membuka thread itu. Menutup tab tidak menghentikan run; buka lagi → event diputar ulang.
+5. Kalau agent minta izin (interrupt): event `input.requested` → UI menampilkan tombol setuju/tolak → `run.input.respond` di `/commands` → agent dilanjutkan dengan `Command(resume={interrupt_id: {"decisions": [...]}})`. Izin yang belum dijawab dikirim ulang setelah server restart.
 6. Selesai: jumlahkan token **semua** pesan AI (agent utama + subagent), lalu catat ke `usage_events`.
 
 Durasi run dibatasi 5 menit di server. Timeout Nginx dibuat lebih panjang dari itu (Langkah 20).
@@ -223,10 +222,11 @@ Peringkas percakapan bawaan aktif saat konteks mencapai 85% context window model
 | GET | `/health` | cek server hidup | 10 |
 | POST | `/auth/login`, `/auth/logout` · GET `/auth/me` | login email + password (allowlist), sesi di tabel `sessions` | 12 |
 | GET | `/threads` | daftar chat milik user | 13 |
-| POST | `/chat` | kirim pesan, respons stream SSE | 13 |
-| POST | `/chat/{thread_id}/resume` | setuju/tolak interrupt | 13 |
-| POST | `/chat/{thread_id}/cancel` | batalkan run | 13 |
-| GET | `/threads/{thread_id}/files/{path}` | download file hasil (lewat endpoint, bukan lewat agent) | 16 |
+| POST | `/threads/{id}/commands` | `run.start` (kirim pesan) · `run.input.respond` (setuju/tolak izin) | 13 |
+| POST | `/threads/{id}/stream/events` | stream SSE per thread (filter channel/namespace, replay `since`) | 13 |
+| GET | `/threads/{id}/state` | riwayat pesan + to-do + izin yang menunggu | 13 |
+| POST | `/threads/{id}/runs/{run_id}/cancel` | tombol stop | 13 |
+| GET | `/threads/{id}/files` · `/threads/{id}/files/content?path=` | daftar + download file hasil (lewat endpoint, bukan lewat agent) | 16 |
 | GET | `/usage` | sisa kuota | 14 |
 | POST | `/billing/webhook` | notifikasi dari payment gateway | 15 |
 

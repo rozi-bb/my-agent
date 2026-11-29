@@ -20,3 +20,7 @@ dist/
 # OS / editor
 .DS_Store
 .claude/settings.local.json
+
+# UI (npm)
+node_modules/
+ui/dist/

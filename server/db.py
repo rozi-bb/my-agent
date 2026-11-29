@@ -11,6 +11,7 @@ Satu connection pool dipakai bersama oleh:
 from __future__ import annotations
 
 import os
+import re
 import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
@@ -318,6 +319,93 @@ async def list_threads(pool: Pool, user_id: str, limit: int = 50) -> list[Thread
         )
         rows = await cur.fetchall()
     return [ThreadInfo(str(r["id"]), r["title"], r["created_at"]) for r in rows]
+
+
+async def list_threads_page(
+    pool: Pool,
+    user_id: str,
+    limit: int,
+    after: str | None = None,
+    search: str | None = None,
+) -> list[ThreadInfo]:
+    """Seperti `list_threads`, plus halaman berikutnya + cari judul (sidebar Chainlit).
+
+    `after` = id thread terakhir di halaman sebelumnya. Urutan tetap walau ada beberapa
+    thread dengan waktu dibuat yang sama (diurutkan juga per id).
+    """
+    where = ["user_id = %s"]
+    params: list[object] = [user_id]
+    if after:
+        try:
+            uuid.UUID(after)
+        except ValueError:
+            return []
+        where.append(
+            "(created_at, id) < (SELECT created_at, id FROM threads WHERE id = %s)"
+        )
+        params.append(after)
+    if search and search.strip():
+        # Karakter khusus LIKE di-escape supaya "%" atau "_" dicari apa adanya.
+        pattern = re.sub(r"([\\%_])", r"\\\1", search.strip())
+        where.append("title ILIKE %s")
+        params.append(f"%{pattern}%")
+    params.append(limit)
+    # Yang disambung ke SQL hanya potongan tetap di atas; semua nilai lewat parameter.
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            f"""
+            SELECT id, title, created_at FROM threads
+            WHERE {" AND ".join(where)}
+            ORDER BY created_at DESC, id DESC LIMIT %s
+            """,
+            params,
+        )
+        rows = await cur.fetchall()
+    return [ThreadInfo(str(r["id"]), r["title"], r["created_at"]) for r in rows]
+
+
+@dataclass(frozen=True)
+class ThreadDetail:
+    id: str
+    title: str
+    created_at: datetime
+    owner: User
+
+
+async def thread_detail(pool: Pool, thread_id: str) -> ThreadDetail | None:
+    """Thread + pemiliknya (id dan email), atau None kalau tidak ada."""
+    try:
+        uuid.UUID(thread_id)
+    except ValueError:
+        return None
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            """
+            SELECT t.id, t.title, t.created_at, u.id AS user_id, u.email
+            FROM threads t JOIN users u ON u.id = t.user_id
+            WHERE t.id = %s
+            """,
+            (thread_id,),
+        )
+        row = await cur.fetchone()
+    if row is None:
+        return None
+    owner = User(id=str(row["user_id"]), email=row["email"])
+    return ThreadDetail(str(row["id"]), row["title"], row["created_at"], owner)
+
+
+async def rename_thread(pool: Pool, thread_id: str, user_id: str, title: str) -> bool:
+    """Ganti judul thread milik user ini. False kalau thread tidak ada / milik orang lain."""
+    try:
+        uuid.UUID(thread_id)
+    except ValueError:
+        return False
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            "UPDATE threads SET title = %s WHERE id = %s AND user_id = %s",
+            (title, thread_id, user_id),
+        )
+    return cur.rowcount == 1
 
 
 @dataclass(frozen=True)

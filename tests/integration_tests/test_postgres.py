@@ -169,3 +169,39 @@ async def test_thread_needs_existing_user(storage: db.Storage) -> None:
     assert storage.pool is not None
     with pytest.raises(psycopg.errors.ForeignKeyViolation):
         await db.create_thread(storage.pool, str(uuid.uuid4()))
+
+
+async def test_thread_page_search_detail_and_rename(storage: db.Storage) -> None:
+    """Dipakai sidebar Chainlit (`ui_chainlit/data_layer.py`)."""
+    pool = storage.pool
+    assert pool is not None
+    owner = await db.get_or_create_user(pool, f"p-{uuid.uuid4()}@example.com")
+    other = await db.get_or_create_user(pool, f"q-{uuid.uuid4()}@example.com")
+    ids = [await db.create_thread(pool, owner, f"Chat {i} 100%") for i in range(5)]
+    await db.create_thread(pool, other, "Chat orang lain")
+
+    first = await db.list_threads_page(pool, owner, limit=2)
+    second = await db.list_threads_page(pool, owner, limit=2, after=first[-1].id)
+    rest = await db.list_threads_page(pool, owner, limit=10, after=second[-1].id)
+    # Terbaru dulu, tiap halaman lanjut dari halaman sebelumnya, tanpa thread user lain.
+    assert [t.id for t in first + second + rest] == ids[::-1]
+    assert await db.list_threads_page(pool, owner, limit=2, after="bukan-uuid") == []
+
+    found = await db.list_threads_page(pool, owner, limit=10, search=" chat 3 ")
+    assert [t.id for t in found] == [ids[3]]
+    # "%" dicari apa adanya, bukan wildcard.
+    assert len(await db.list_threads_page(pool, owner, limit=10, search="100%")) == 5
+    assert await db.list_threads_page(pool, owner, limit=10, search="1_0") == []
+
+    detail = await db.thread_detail(pool, ids[0])
+    assert detail is not None
+    assert detail.title == "Chat 0 100%" and detail.owner.id == owner
+    assert detail.owner.email.startswith("p-")
+    assert await db.thread_detail(pool, str(uuid.uuid4())) is None
+    assert await db.thread_detail(pool, "bukan-uuid") is None
+
+    assert await db.rename_thread(pool, ids[0], owner, "Judul baru")
+    assert (await db.thread_detail(pool, ids[0])).title == "Judul baru"  # type: ignore[union-attr]
+    # Thread milik orang lain tidak bisa diganti namanya.
+    assert not await db.rename_thread(pool, ids[1], other, "Dibajak")
+    assert (await db.thread_detail(pool, ids[1])).title == "Chat 1 100%"  # type: ignore[union-attr]

@@ -155,7 +155,7 @@ Tujuan: membandingkan Chainlit (UI chat berbasis Python) dengan UI React + `useS
 - [x] Izin setujui/tolak (`interrupt`) pakai `cl.AskActionMessage`, lalu run dilanjutkan
 - [x] Tombol stop (`@cl.on_stop`) + timeout 5 menit, token tetap dicatat ke `usage_events`
 - [x] File hasil di `/workspace` tampil sebagai `cl.File` yang bisa di-download
-- [ ] (Opsional) Riwayat thread lama di sidebar Chainlit. Butuh data layer Chainlit, jadi kalau perlu dependency lagi, bilang dulu
+- [x] (Opsional) Riwayat thread lama di sidebar Chainlit. Butuh data layer Chainlit, jadi kalau perlu dependency lagi, bilang dulu → data layer sendiri (`ui_chainlit/data_layer.py`), tanpa dependency baru: daftar chat dari tabel `threads`, isi dari checkpoint, jadi riwayatnya SAMA dengan UI React
 - [x] Unit test pakai model palsu: login, stream, izin, stop
 - [ ] Tes di browser pakai DeepSeek, skenarionya sama dengan M13b: riset + file, izin + reload, subagent + stop, lebar HP 375px
 - [ ] Catat perbandingannya di Catatan: jumlah baris kode, fitur yang ada dan tidak, tampilan, seberapa gampang diubah. Lalu putuskan: tetap React, pindah ke Chainlit, atau pakai dua-duanya

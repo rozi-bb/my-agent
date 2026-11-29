@@ -31,6 +31,10 @@ def test_callbacks_registered() -> None:
         "set_starters",
     ):
         assert getattr(code, name) is not None, name
+    # Data layer kita sendiri, bukan data layer resmi Chainlit dari env DATABASE_URL.
+    assert code.data_layer is not None
+    assert type(code.data_layer()).__name__ == "AgentThreadsDataLayer"
+    assert code.on_chat_resume is not None  # chat lama bisa dibuka dari sidebar
     # Fitur yang belum didukung agent dimatikan di ui_chainlit/.chainlit/config.toml.
     assert config.features.spontaneous_file_upload.enabled is False
     assert config.features.edit_message is False

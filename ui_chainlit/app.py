@@ -7,15 +7,16 @@ Memakai agent, database Postgres, akun login, dan sandbox yang sama dengan serve
 tapi agent dipanggil langsung dari proses ini (tidak lewat `/threads/...`).
 Logika run ada di `ui_chainlit/runner.py`; file ini hanya bagian tampilan Chainlit.
 
-Belum ada: riwayat chat lama di sidebar (butuh data layer Chainlit). Tiap sesi chat
-= thread baru; chat-nya tetap tercatat di tabel `threads`, jadi bisa dibuka di UI React.
+Riwayat chat di sidebar = tabel `threads` + checkpoint yang sama dengan UI React
+(`data_layer.py`), jadi chat dari React bisa dilanjutkan di sini dan sebaliknya.
+Id sesi chat Chainlit (`cl.context.session.thread_id`) = id thread LangGraph.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
-import uuid
 from typing import Any
 
 import chainlit as cl
@@ -25,6 +26,8 @@ from server import auth, db
 from server.protocol import clip
 from server.threads import MESSAGE_CHARS, TITLE_CHARS
 from ui_chainlit import services
+from ui_chainlit.data_layer import AgentThreadsDataLayer
+from ui_chainlit.history import STEP_OUTPUT_CHARS, step_name, thread_todos
 from ui_chainlit.runner import (
     CANCELLED,
     INTERRUPTED,
@@ -46,10 +49,22 @@ logger = logging.getLogger(__name__)
 
 # Izin yang tidak dijawab selama ini dianggap ditolak.
 APPROVAL_TIMEOUT_SECONDS = 3_600
-# Isi output tool di kartu (hasil web/isi file bisa panjang).
-STEP_OUTPUT_CHARS = 4_000
 
 NOT_ALLOWED = "Akun ini tidak punya akses lagi. Logout lalu hubungi admin."
+
+
+# --- data layer -----------------------------------------------------------------------
+
+
+@cl.data_layer
+def data_layer() -> AgentThreadsDataLayer:
+    """Riwayat chat dari tabel `threads` + checkpoint agent (lihat `data_layer.py`).
+
+    Wajib dipasang: tanpa hook ini Chainlit melihat env `DATABASE_URL` (Postgres kita)
+    lalu otomatis memasang data layer resminya sendiri, yang butuh `asyncpg` (tidak
+    terpasang, login jadi error 500) dan membuat tabel Chainlit di database agent.
+    """
+    return AgentThreadsDataLayer()
 
 
 # --- login ----------------------------------------------------------------------------
@@ -140,8 +155,9 @@ class ChainlitView:
         # subagent paralel, LangGraph tidak memberi tahu yang mana, jadi taruh di luar.
         if call.namespace and len(self.open_tasks) == 1:
             parent_id = self.steps[self.open_tasks[0]].id
-        name = call.title if not call.summary else f"{call.title} · {call.summary}"
-        step = cl.Step(name=clip(name, 90), type="tool", parent_id=parent_id)
+        step = cl.Step(
+            name=step_name(call.name, call.args), type="tool", parent_id=parent_id
+        )
         step.input = pretty_args(call.args)
         step.language = "json"
         self.steps[call.id] = step
@@ -231,7 +247,10 @@ async def run_until_answered(agent_input: Any, thread_id: str, user_id: str) -> 
         agent_input = resume_command(answers)
 
 
-async def send_changed_files(before: dict[str, Any], thread_id: str) -> None:
+async def send_changed_files(
+    before: dict[str, Any], thread_id: str, heading: str = "File hasil:"
+) -> None:
+    """File yang baru/berubah sejak `before` (kosong = semua file thread) → download."""
     svc = services.get()
     after = await snapshot_files(svc.agent, thread_id, svc.workspaces_dir)
     elements: list[cl.File] = []
@@ -253,8 +272,18 @@ async def send_changed_files(before: dict[str, Any], thread_id: str) -> None:
         )
     if elements:
         await cl.Message(
-            content="File hasil:\n" + "\n".join(lines), elements=elements
+            content=heading + "\n" + "\n".join(lines), elements=elements
         ).send()
+
+
+async def answer_pending(thread_id: str, user_id: str) -> str | None:
+    """Izin yang masih menunggu di thread ini dijawab dulu. None kalau tidak ada izin."""
+    pending = await pending_approvals(services.get().agent, thread_id)
+    if not pending:
+        return None
+    await cl.Message(content="Masih ada izin yang belum dijawab:").send()
+    answers = {a.interrupt_id: await ask_approval(a) for a in pending}
+    return await run_until_answered(resume_command(answers), thread_id, user_id)
 
 
 # --- event chat -----------------------------------------------------------------------
@@ -282,10 +311,35 @@ async def starters(
 
 @cl.on_chat_start
 async def chat_start() -> None:
-    # Satu sesi chat Chainlit = satu thread LangGraph baru.
-    cl.user_session.set("thread_id", str(uuid.uuid4()))
+    # Chat baru: id sesi Chainlit (uuid acak) dipakai sebagai id thread LangGraph,
+    # supaya sidebar Chainlit dan tabel `threads` menunjuk thread yang sama.
+    cl.user_session.set("thread_id", cl.context.session.thread_id)
     cl.user_session.set("thread_saved", False)
     cl.user_session.set("todo_panel", TodoPanel())
+
+
+@cl.on_chat_resume
+async def chat_resume(thread: dict[str, Any]) -> None:
+    """Chat lama dibuka dari sidebar (bisa juga chat yang dimulai di UI React)."""
+    thread_id = str(thread["id"])
+    cl.user_session.set("thread_id", thread_id)
+    cl.user_session.set("thread_saved", True)
+    cl.user_session.set("todo_panel", TodoPanel())
+    # Chainlit baru menampilkan isi chat SETELAH fungsi ini selesai, jadi to-do, file,
+    # dan izin yang tertunda ditampilkan sesudahnya (task terpisah).
+    task = asyncio.create_task(after_resume(thread_id))
+    cl.context.session.current_task = task  # tombol stop ikut menghentikan ini
+
+
+async def after_resume(thread_id: str) -> None:
+    await asyncio.sleep(0.5)  # tunggu isi chat lama tampil dulu
+    svc = services.get()
+    todo_panel: TodoPanel = cl.user_session.get("todo_panel")
+    if todos := await thread_todos(svc.agent, thread_id):
+        await todo_panel.show(todos)
+    await send_changed_files({}, thread_id, heading="File di chat ini:")
+    if user_id := current_user_id():
+        await answer_pending(thread_id, user_id)
 
 
 @cl.on_message
@@ -315,14 +369,8 @@ async def on_message(message: cl.Message) -> None:
     before = await snapshot_files(svc.agent, thread_id, svc.workspaces_dir)
     # Izin yang belum dijawab (misalnya tombol stop ditekan saat menunggu izin) dijawab
     # dulu, baru pesan baru dikirim.
-    if pending := await pending_approvals(svc.agent, thread_id):
-        await cl.Message(content="Masih ada izin yang belum dijawab:").send()
-        answers = {a.interrupt_id: await ask_approval(a) for a in pending}
-        if (
-            await run_until_answered(resume_command(answers), thread_id, user_id)
-            == CANCELLED
-        ):
-            return
+    if await answer_pending(thread_id, user_id) == CANCELLED:
+        return
     status = await run_until_answered(
         {"messages": [{"role": "user", "content": text}]}, thread_id, user_id
     )

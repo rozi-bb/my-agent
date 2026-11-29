@@ -1,14 +1,42 @@
 import type { BaseMessage } from "@langchain/core/messages";
 import { useStream, type AnyStream } from "@langchain/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  ArrowUpIcon,
+  CircleAlertIcon,
+  FileTextIcon,
+  GlobeIcon,
+  LinkIcon,
+  PenLineIcon,
+  SparklesIcon,
+  SquareIcon,
+  type LucideIcon,
+} from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
+import { Button } from "@/components/ui/button";
+import { Message, MessageContent } from "@/components/ui/message";
+import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller";
+import { Separator } from "@/components/ui/separator";
+import { SidebarTrigger } from "@/components/ui/sidebar";
+import { Spinner } from "@/components/ui/spinner";
+import { TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
 import { fileUrl, listFiles, type FileInfo } from "./api";
-import { Markdown } from "./Markdown";
 import { ApprovalCard, type HitlRequest } from "./Approval";
+import { Files } from "./Files";
+import { Markdown } from "./Markdown";
+import { Todos, type Todo } from "./Todos";
 import { type ToolCallView } from "./ToolCard";
 import { ToolGroup } from "./ToolGroup";
 import { kind, textOf } from "./messages";
 
-type Todo = { content: string; status: "pending" | "in_progress" | "completed" };
 type AgentState = { messages: unknown[]; todos?: Todo[] };
 
 /** Satu baris tampilan chat: pesan user, teks agent, atau sederet tool call berurutan. */
@@ -19,15 +47,15 @@ type ChatItem =
 
 type Props = {
   threadId: string | null;
+  title: string;
   onThreadId: (id: string) => void;
   onRunEnd: () => void;
-  onMenu: () => void;
 };
 
 type ToolMessageLike = BaseMessage & { tool_call_id?: string; status?: string };
 type AiToolCall = { id?: string; name: string; args: Record<string, unknown> };
 
-export function Chat({ threadId, onThreadId, onRunEnd, onMenu }: Props) {
+export function Chat({ threadId, title, onThreadId, onRunEnd }: Props) {
   const stream = useStream<AgentState, HitlRequest>({
     assistantId: "agent",
     apiUrl: window.location.origin,
@@ -37,8 +65,7 @@ export function Chat({ threadId, onThreadId, onRunEnd, onMenu }: Props) {
   const [draft, setDraft] = useState("");
   const [sendError, setSendError] = useState<string | null>(null);
   const [files, setFiles] = useState<FileInfo[]>([]);
-  const listRef = useRef<HTMLDivElement>(null);
-  const stickToBottom = useRef(true);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const currentThread = stream.threadId;
   const waitingApproval = stream.interrupts.length > 0;
@@ -109,17 +136,11 @@ export function Chat({ threadId, onThreadId, onRunEnd, onMenu }: Props) {
     };
   }
 
-  useEffect(() => {
-    const el = listRef.current;
-    if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
-  }, [stream.messages, stream.interrupts, stream.values]);
-
   function send() {
     const content = draft.trim();
     if (!content || busy || waitingApproval) return;
     setDraft("");
     setSendError(null);
-    stickToBottom.current = true;
     // `submit()` baru selesai saat run selesai, jadi tidak ditunggu.
     stream.submit({ messages: [{ type: "human", content }] }).catch((e: unknown) => {
       setSendError(errorText(e));
@@ -134,109 +155,150 @@ export function Chat({ threadId, onThreadId, onRunEnd, onMenu }: Props) {
   }
 
   const todos = stream.values?.todos ?? [];
-  const todosCompleted = todos.filter((t) => t.status === "completed").length;
-  const todosDone = todos.length > 0 && todosCompleted === todos.length;
   const error = sendError ?? (stream.error ? errorText(stream.error) : null);
+  const empty = !stream.isThreadLoading && stream.messages.length === 0;
 
   return (
-    <section className="chat">
-      <header className="chat-header">
-        <button className="ghost menu" onClick={onMenu} aria-label="Buka daftar chat">
-          ☰
-        </button>
-        <span className="chat-title">{currentThread ? "Chat" : "Chat baru"}</span>
-        {files.length > 0 && currentThread && (
-          <details className="files">
-            <summary>File ({files.length})</summary>
-            <ul>
-              {files.map((f) => (
-                <li key={f.path}>
-                  <a href={fileUrl(currentThread, f.path)} download>
-                    {f.path}
-                  </a>
-                  <span className="muted small"> {formatSize(f.size)}</span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
+        <SidebarTrigger />
+        <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
+        <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{title}</h1>
+        {files.length > 0 && currentThread && <Files threadId={currentThread} files={files} />}
       </header>
 
-      <div
-        className="messages"
-        ref={listRef}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-        }}
-      >
-        {stream.isThreadLoading && <p className="muted center">Memuat riwayat…</p>}
-        {!stream.isThreadLoading && stream.messages.length === 0 && (
-          <div className="empty">
-            <h2>Mau dibantu apa?</h2>
-            <p className="muted">Riset, menulis, merangkum, atau bikin file. Agent akan minta izin dulu sebelum menyimpan memory.</p>
-          </div>
+      <MessageScrollerProvider autoScroll defaultScrollPosition="end">
+        <MessageScroller className="min-h-0 flex-1">
+          <MessageScrollerViewport>
+            <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-5 px-4 pt-6 pb-10">
+              {stream.isThreadLoading && (
+                <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
+                  <Spinner /> Memuat riwayat…
+                </div>
+              )}
+              {empty && <Welcome onPick={(text) => { setDraft(text); inputRef.current?.focus(); }} />}
+              {items.map((item) => (
+                <MessageScrollerItem key={item.key} messageId={item.key} scrollAnchor={item.type === "human"}>
+                  {item.type === "human" ? (
+                    <Message align="end">
+                      <MessageContent>
+                        <Bubble variant="secondary" align="end">
+                          <BubbleContent className="rounded-2xl px-4 py-2.5 text-[15px] whitespace-pre-wrap">{item.text}</BubbleContent>
+                        </Bubble>
+                      </MessageContent>
+                    </Message>
+                  ) : item.type === "text" ? (
+                    <Message>
+                      <MessageContent>
+                        <Markdown text={item.text} fileHref={fileHref} />
+                      </MessageContent>
+                    </Message>
+                  ) : (
+                    <ToolGroup stream={stream as unknown as AnyStream} calls={item.calls.map(toolView)} />
+                  )}
+                </MessageScrollerItem>
+              ))}
+              {stream.isLoading && !lastIsStreamingText(stream.messages) && (
+                <TraceLine status="running">
+                  <TraceIcon>
+                    <SparklesIcon />
+                  </TraceIcon>
+                  <TraceTitle>Agent sedang bekerja…</TraceTitle>
+                </TraceLine>
+              )}
+              {stream.interrupts.map((intr) => (
+                <MessageScrollerItem key={intr.id ?? "interrupt"} messageId={`interrupt-${intr.id ?? ""}`}>
+                  <ApprovalCard interrupt={intr} respond={stream.respond} />
+                </MessageScrollerItem>
+              ))}
+            </MessageScrollerContent>
+          </MessageScrollerViewport>
+          <MessageScrollerButton />
+        </MessageScroller>
+      </MessageScrollerProvider>
+
+      <div className="mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-2 px-4 pb-4">
+        {todos.length > 0 && <Todos todos={todos} />}
+        {error && (
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
-        {items.map((item) => {
-          if (item.type === "human")
-            return (
-              <div key={item.key} className="msg human">
-                <div className="bubble">{item.text}</div>
-              </div>
-            );
-          if (item.type === "text")
-            return (
-              <div key={item.key} className="msg ai">
-                <Markdown text={item.text} fileHref={fileHref} />
-              </div>
-            );
-          return <ToolGroup key={item.key} stream={stream as unknown as AnyStream} calls={item.calls.map(toolView)} />;
-        })}
-        {stream.isLoading && !lastIsStreamingText(stream.messages) && <div className="typing">Agent sedang bekerja…</div>}
-        {stream.interrupts.map((intr) => (
-          <ApprovalCard key={intr.id} interrupt={intr} respond={stream.respond} />
+        <div className="rounded-2xl border bg-card shadow-xs transition-[box-shadow,border-color] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
+          <textarea
+            ref={inputRef}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={onKey}
+            placeholder={waitingApproval ? "Jawab permintaan izin di atas dulu…" : "Tulis pesan…"}
+            aria-label="Pesan"
+            disabled={waitingApproval}
+            rows={1}
+            maxLength={20000}
+            className="field-sizing-content block max-h-52 min-h-14 w-full resize-none bg-transparent px-4 pt-3.5 text-[15px] outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+          />
+          <div className="flex items-center gap-2 px-3 pb-2.5">
+            <span className="hidden text-xs text-muted-foreground sm:inline">Enter kirim · Shift+Enter baris baru</span>
+            {stream.isLoading ? (
+              <Button size="icon" variant="secondary" className="ml-auto rounded-full" onClick={() => void stream.stop()} aria-label="Stop">
+                <SquareIcon className="fill-current" />
+              </Button>
+            ) : (
+              <Button
+                size="icon"
+                className="ml-auto rounded-full"
+                onClick={send}
+                disabled={!draft.trim() || busy || waitingApproval}
+                aria-label="Kirim"
+              >
+                <ArrowUpIcon />
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const SUGGESTIONS: { icon: LucideIcon; title: string; prompt: string }[] = [
+  { icon: GlobeIcon, title: "Riset topik", prompt: "Riset perkembangan terbaru tentang " },
+  { icon: FileTextIcon, title: "Bikin laporan", prompt: "Buatkan laporan singkat dalam file markdown tentang " },
+  { icon: LinkIcon, title: "Rangkum halaman web", prompt: "Rangkum isi halaman ini: " },
+  { icon: PenLineIcon, title: "Bantu menulis", prompt: "Bantu aku menulis " },
+];
+
+/** Layar chat kosong: sapaan + contoh pertanyaan. Klik contoh hanya mengisi kotak ketik, tidak langsung mengirim. */
+function Welcome({ onPick }: { onPick: (text: string) => void }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-6 py-10 text-center">
+      <div className="flex flex-col items-center gap-3">
+        <span className="flex size-12 items-center justify-center rounded-2xl bg-muted">
+          <SparklesIcon className="size-6" />
+        </span>
+        <h2 className="text-2xl font-semibold tracking-tight">Mau dibantu apa?</h2>
+        <p className="max-w-md text-sm text-muted-foreground">
+          Riset, menulis, merangkum, atau bikin file. Agent akan minta izin dulu sebelum menyimpan file atau memory.
+        </p>
+      </div>
+      <div className="grid w-full max-w-xl grid-cols-1 gap-2 sm:grid-cols-2">
+        {SUGGESTIONS.map(({ icon: Icon, title, prompt }) => (
+          <Button
+            key={title}
+            variant="outline"
+            className="h-auto justify-start gap-3 rounded-xl px-4 py-3 text-left font-normal"
+            onClick={() => onPick(prompt)}
+          >
+            <Icon className="text-muted-foreground" />
+            <span className="flex flex-col">
+              <span className="font-medium">{title}</span>
+              <span className="text-xs whitespace-normal text-muted-foreground">{prompt}…</span>
+            </span>
+          </Button>
         ))}
       </div>
-
-      {todos.length > 0 && (
-        // Semua selesai → dilipat jadi satu baris (`key` berganti supaya <details> dipasang ulang).
-        <details key={todosDone ? "done" : "active"} className={`todos${todosDone ? " done" : ""}`} open={!todosDone}>
-          <summary>
-            {todosDone ? `To-do selesai (${todosCompleted}/${todos.length}) ✓` : `To-do (${todosCompleted}/${todos.length})`}
-          </summary>
-          <ul>
-            {todos.map((t, i) => (
-              <li key={i} className={`todo ${t.status}`}>
-                <span aria-hidden>{t.status === "completed" ? "✓" : t.status === "in_progress" ? "▸" : "○"}</span> {t.content}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      {error && <p className="error banner">{error}</p>}
-
-      <footer className="composer">
-        <textarea
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={onKey}
-          placeholder={waitingApproval ? "Jawab permintaan izin di atas dulu…" : "Tulis pesan… (Enter kirim, Shift+Enter baris baru)"}
-          disabled={waitingApproval}
-          rows={2}
-          maxLength={20000}
-        />
-        {stream.isLoading ? (
-          <button className="danger" onClick={() => void stream.stop()}>
-            Stop
-          </button>
-        ) : (
-          <button className="primary" onClick={send} disabled={!draft.trim() || busy || waitingApproval}>
-            Kirim
-          </button>
-        )}
-      </footer>
-    </section>
+    </div>
   );
 }
 
@@ -276,10 +338,4 @@ function errorText(e: unknown): string {
   if (/\b409\b/.test(message)) return "Masih ada run yang jalan atau izin yang belum dijawab.";
   if (/\b401\b/.test(message)) return "Sesi login habis. Muat ulang halaman lalu masuk lagi.";
   return message || "Terjadi kesalahan.";
-}
-
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }

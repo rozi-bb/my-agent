@@ -158,7 +158,17 @@ Tujuan: membandingkan Chainlit (UI chat berbasis Python) dengan UI React + `useS
 - [x] (Opsional) Riwayat thread lama di sidebar Chainlit. Butuh data layer Chainlit, jadi kalau perlu dependency lagi, bilang dulu → data layer sendiri (`ui_chainlit/data_layer.py`), tanpa dependency baru: daftar chat dari tabel `threads`, isi dari checkpoint, jadi riwayatnya SAMA dengan UI React
 - [x] Unit test pakai model palsu: login, stream, izin, stop
 - [x] Tes di browser pakai DeepSeek, skenarionya sama dengan M13b: riset + file, izin + reload, subagent + stop, lebar HP 375px
-- [ ] Catat perbandingannya di Catatan: jumlah baris kode, fitur yang ada dan tidak, tampilan, seberapa gampang diubah. Lalu putuskan: tetap React, pindah ke Chainlit, atau pakai dua-duanya
+- [x] Catat perbandingannya di Catatan: jumlah baris kode, fitur yang ada dan tidak, tampilan, seberapa gampang diubah. Lalu putuskan: tetap React, pindah ke Chainlit, atau pakai dua-duanya → **tetap React**
+
+### Milestone 15: UI React lebih cantik (shadcn/ui)
+Tujuan: tampilan UI React setara aplikasi AI modern, pakai Tailwind + shadcn/ui + komponen AI Elements (versi shadcn). Server, `useStream`, login, dan database tidak berubah.
+- [x] **(kamu)** Izinkan dependency: Tailwind v4, shadcn/ui (kode disalin ke `ui/src/components/`), ikon `lucide-react`, dan paket kecil bawaan shadcn
+- [ ] Pasang Tailwind + shadcn di `ui/` (Vite, alias `@/`), tampilan lama tetap jalan
+- [ ] Halaman login + sidebar (chat dikelompokkan per tanggal, menu akun)
+- [ ] Area chat: pesan, kotak ketik + tombol stop, layar sambutan dengan contoh pertanyaan
+- [ ] Kartu tool, kartu subagent, kartu izin setujui/tolak
+- [ ] Panel file + daftar to-do
+- [ ] Hapus CSS lama. Cek mode gelap, lebar HP 375px, typecheck, `check:protocol`, semua tes
 
 ## Catatan
 
@@ -416,4 +426,4 @@ Perbandingan (agent, DB, akun, sandbox sama):
 - Inti bedanya: Chainlit lebih sedikit kode dan cepat jadi, tapi fitur yang tidak disediakan Chainlit (subagent paralel, alasan tolak, bahasa) susah ditambah. React lebih banyak kode, tapi semua bisa diatur.
 - Biaya merawat dua UI: logika run ada di dua tempat (`server/protocol.py` dan `ui_chainlit/runner.py`). Tiap perubahan agent yang menyentuh stream/izin harus dicek di dua-duanya.
 - Rekomendasi: tetap React sebagai UI utama. Chainlit disimpan sebagai pembanding, tidak dikembangkan lagi.
-- Keputusan: **menunggu kamu** (tetap React / pindah ke Chainlit / pakai dua-duanya).
+- Keputusan (2026-11-29): **tetap React**. Agent Chat UI dan deep-agents-ui sudah di-archive LangChain, dan server resmi LangGraph untuk produksi butuh license berbayar, jadi React + `useStream` + server sendiri tetap jalannya. Tampilan dipercantik di Milestone 15.

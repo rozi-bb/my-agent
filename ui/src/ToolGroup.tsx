@@ -1,5 +1,17 @@
 import type { AnyStream } from "@langchain/react";
-import { ToolCard, STATUS_LABEL, toolTitle, type ToolCallView } from "./ToolCard";
+import { ListChecksIcon } from "lucide-react";
+import { useState } from "react";
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceDescription,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/trace";
+import { STATUS_LABEL, ToolCard, toolTitle, traceStatus, type ToolCallView } from "./ToolCard";
 
 /** Mulai berapa langkah kartu-kartu tool dilipat jadi satu baris setelah selesai. */
 const COLLAPSE_FROM = 3;
@@ -20,34 +32,34 @@ function breakdown(calls: ToolCallView[]): string {
  * dilipat jadi satu baris "15 langkah" supaya jawaban agent langsung kelihatan.
  */
 export function ToolGroup({ stream, calls }: { stream: AnyStream; calls: ToolCallView[] }) {
+  // undefined = user belum menyentuh grup ini, jadi ikut status (terbuka saat aktif).
+  const [userOpen, setUserOpen] = useState<boolean>();
   const cards = calls.map((c) => <ToolCard key={c.id} stream={stream} call={c} />);
-  if (calls.length < COLLAPSE_FROM) return <div className="tool-group">{cards}</div>;
+  if (calls.length < COLLAPSE_FROM) return <Trace>{cards}</Trace>;
 
   const active = calls.some((c) => c.status === "running" || c.status === "waiting");
   const failed = calls.filter((c) => c.status === "error").length;
   const stopped = calls.some((c) => c.status === "stopped");
   const status: ToolCallView["status"] = active ? "running" : stopped ? "stopped" : failed ? "error" : "done";
-  const statusText = active
-    ? STATUS_LABEL.running
-    : stopped
-      ? STATUS_LABEL.stopped
-      : failed
-        ? `selesai, ${failed} gagal`
-        : STATUS_LABEL.done;
+  const statusText = active ? STATUS_LABEL.running : stopped ? STATUS_LABEL.stopped : failed ? `${failed} gagal` : null;
 
-  // `key` berganti saat grup selesai → <details> dipasang ulang dalam keadaan terlipat.
   return (
-    <details key={active ? "active" : "idle"} className="tool-group collapsible" open={active}>
-      <summary>
-        <span className="chev" aria-hidden>
-          ▸
-        </span>
-        <span className={`dot ${status}`} aria-hidden />
-        <strong>{calls.length} langkah</strong>
-        <span className="tool-summary">{breakdown(calls)}</span>
-        <span className="tool-status">{statusText}</span>
-      </summary>
-      <div className="tool-group-list">{cards}</div>
-    </details>
+    <TraceCollapsible open={userOpen ?? active} onOpenChange={setUserOpen}>
+      <TraceCollapsibleTrigger>
+        <TraceLine status={traceStatus(status)}>
+          <TraceIcon>
+            <ListChecksIcon />
+          </TraceIcon>
+          <TraceTitle>
+            <span className="font-medium">{calls.length} langkah</span>
+            <span className="text-muted-foreground/80"> · {breakdown(calls)}</span>
+          </TraceTitle>
+          {statusText && <TraceDescription>{statusText}</TraceDescription>}
+        </TraceLine>
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent>
+        <Trace>{cards}</Trace>
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
   );
 }

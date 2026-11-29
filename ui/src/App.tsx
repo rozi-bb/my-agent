@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { Spinner } from "@/components/ui/spinner";
 import { getMe, listThreads, logout, type Me, type ThreadInfo } from "./api";
+import { AppSidebar } from "./AppSidebar";
 import { Chat } from "./Chat";
 import { Login } from "./Login";
 
@@ -18,7 +21,6 @@ export function App() {
   // dibuat SDK saat pesan pertama tidak mengganti komponen Chat yang sedang jalan.
   const [opened, setOpened] = useState<Opened>({ key: 0, threadId: threadFromHash() });
   const [current, setCurrent] = useState<string | null>(opened.threadId);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const refreshMe = useCallback(() => {
     getMe()
@@ -39,7 +41,6 @@ export function App() {
   const open = useCallback((threadId: string | null) => {
     setOpened((o) => ({ key: o.key + 1, threadId }));
     setCurrent(threadId);
-    setSidebarOpen(false);
     window.history.pushState(null, "", threadId ? `#/t/${threadId}` : "#/");
   }, []);
 
@@ -66,50 +67,35 @@ export function App() {
     [refreshThreads],
   );
 
-  if (me === undefined) return <div className="splash">Memuat…</div>;
+  if (me === undefined)
+    return (
+      <div className="flex min-h-svh items-center justify-center gap-2 text-sm text-muted-foreground">
+        <Spinner /> Memuat…
+      </div>
+    );
   if (me === null) return <Login onDone={refreshMe} />;
 
+  const title = threads.find((t) => t.id === current)?.title;
   return (
-    <div className={`layout${sidebarOpen ? " sidebar-open" : ""}`}>
-      <aside className="sidebar">
-        <button className="primary new-chat" onClick={() => open(null)}>
-          + Chat baru
-        </button>
-        <nav className="thread-list" aria-label="Daftar chat">
-          {threads.length === 0 && <p className="muted small">Belum ada chat.</p>}
-          {threads.map((t) => (
-            <button
-              key={t.id}
-              className={`thread-item${t.id === current ? " active" : ""}`}
-              onClick={() => open(t.id)}
-              title={t.title}
-            >
-              {t.title || "(tanpa judul)"}
-            </button>
-          ))}
-        </nav>
-        <div className="account">
-          <span className="small muted" title={me.email}>
-            {me.email}
-          </span>
-          <button
-            className="ghost small"
-            onClick={() => {
-              void logout().finally(() => setMe(null));
-            }}
-          >
-            Keluar
-          </button>
-        </div>
-      </aside>
-      <div className="backdrop" onClick={() => setSidebarOpen(false)} />
-      <Chat
-        key={opened.key}
-        threadId={opened.threadId}
-        onThreadId={onThreadId}
-        onRunEnd={refreshThreads}
-        onMenu={() => setSidebarOpen(true)}
+    <SidebarProvider>
+      <AppSidebar
+        me={me}
+        threads={threads}
+        current={current}
+        onOpen={open}
+        onLogout={() => {
+          void logout().finally(() => setMe(null));
+        }}
       />
-    </div>
+      <SidebarInset className="h-svh min-w-0 overflow-hidden">
+        <Chat
+          key={opened.key}
+          threadId={opened.threadId}
+          title={current ? title || "Chat" : "Chat baru"}
+          onThreadId={onThreadId}
+          onRunEnd={refreshThreads}
+        />
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

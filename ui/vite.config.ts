@@ -1,3 +1,5 @@
+import path from "node:path";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
@@ -6,7 +8,8 @@ import { defineConfig } from "vite";
 const api = process.env.API_URL ?? "http://127.0.0.1:8100";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
+  resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
   // @langchain/core cukup besar (±215 KB gzip); satu file saja tidak masalah untuk app internal.
   build: { chunkSizeWarningLimit: 1000 },
   server: {

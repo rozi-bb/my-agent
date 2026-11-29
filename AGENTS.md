@@ -11,6 +11,7 @@ Konteks: `docs/prd.md` · Desain: `docs/architecture.md` · Task: `docs/roadmap.
 - Server:    `make server` (FastAPI `server/`, cek `curl localhost:8100/health`)
 - UI:        `make ui` (build `ui/dist`, lalu buka http://localhost:8100) · dev: `make ui-dev` (http://localhost:5173, proxy ke 8100)
 - Cek UI:    `cd ui && npm run typecheck`
+- UI Chainlit (pembanding, M14): `make chainlit` (http://localhost:8200/chat, butuh `make db`) · tes: `make test-chainlit`
 - Test:      `uv run pytest -q` (unit saja, tanpa panggil API)
 - Integrasi: `uv run pytest -q -m integration` (panggil API asli, pakai token)
 - Tes DB:    `make test-db` (butuh `make db`, tanpa LLM)
@@ -22,7 +23,7 @@ Konteks: `docs/prd.md` · Desain: `docs/architecture.md` · Task: `docs/roadmap.
 ## Struktur
 Agent `agent.py` · Prompt `instructions.md` · Skills `skills/`
 Subagent `subagents.py` · Tools `tools/` · Memory `memory.py`
-Backend `server/` · UI `ui/` · Sandbox `sandbox/` · Eval `evals/` · Test `tests/`
+Backend `server/` · UI `ui/` · UI pembanding `ui_chainlit/` · Sandbox `sandbox/` · Eval `evals/` · Test `tests/`
 Folder yang belum ada dibuat saat task-nya muncul di roadmap.
 
 ## Rules
@@ -51,6 +52,9 @@ Folder yang belum ada dibuat saat task-nya muncul di roadmap.
 - Cek dengan SDK `useStream` asli (Node, tanpa browser): `cd ui && API_URL=... CHECK_EMAIL=... CHECK_PASSWORD=... npm run check:protocol` (`CHECK_MODE=fake` untuk server tes bermodel palsu).
 - UI: `ui/` React + Vite + `useStream`. Alamat thread pakai hash (`#/t/<id>`) supaya tidak bentrok dengan path API. FastAPI menyajikan `ui/dist` di `/` (dipasang paling akhir, route API menang). Markdown via `react-markdown` tanpa HTML mentah.
 - `execute` hanya muncul ke model kalau backend default-nya sandbox. Server memasang `DockerSandbox` (`sandbox/`, container per thread, `/workspace` = `data/sandboxes/<thread_id>/`) kalau Docker + image siap; `langgraph dev`, eval, dan unit test tanpa sandbox (StateBackend). Dengan sandbox, aturan izin file wajib dibatasi ke route (`memory.SANDBOX_FILE_PERMISSIONS`), karena deepagents menolak aturan yang berlaku ke backend yang bisa `execute`.
+- UI Chainlit (`ui_chainlit/`) memanggil `build_agent` langsung, tidak lewat `/threads/...`. Logika run (stream, izin, stop, timeout, token, file) ada di `ui_chainlit/runner.py` tanpa import `chainlit`, jadi dites di venv utama; tampilan di `ui_chainlit/app.py`.
+- `chainlit` bentrok dengan dependency `dev` (mcp<2 vs langgraph-api butuh mcp>=2.3), jadi dipasang di venv sendiri `.venv-chainlit` (grup `chainlit`, `[tool.uv] conflicts`). Jangan `uv sync --group chainlit` di `.venv` utama. Tes Chainlit ditandai `@pytest.mark.chainlit` dan dilewati venv utama.
+- Chainlit TIDAK dijalankan dengan `chainlit run`: CLI itu memasang `nest_asyncio` yang merusak `asyncio.timeout` di Python 3.14. `ui_chainlit/serve.py` = FastAPI + `mount_chainlit` di `/chat`, dijalankan uvicorn. Config Chainlit di `ui_chainlit/.chainlit/config.toml` (`CHAINLIT_APP_ROOT=ui_chainlit`).
 - `make server` tidak memantau `data/` (`--reload-exclude data`), supaya file `.py` tulisan agent tidak me-restart server di tengah run.
 
 ## Workflow

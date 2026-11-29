@@ -556,7 +556,7 @@ async def threads(request: Request, user: auth.CurrentUser) -> list[ThreadOut]:
 # --- file workspace ---------------------------------------------------------------------
 
 
-def _file_bytes(data: Any) -> bytes:
+def file_bytes(data: Any) -> bytes:
     """Isi `FileData` deepagents → bytes. Format lama menyimpan isi sebagai list baris."""
     if not isinstance(data, dict):
         return b""
@@ -597,7 +597,7 @@ async def list_files(
     found = [
         FileOut(
             path=path,
-            size=len(_file_bytes(data)),
+            size=len(file_bytes(data)),
             modified_at=data.get("modified_at") if isinstance(data, dict) else None,
         )
         for path, data in sorted(files.items())
@@ -625,7 +625,7 @@ async def download_file(
     else:
         files = await _workspace_files(request, thread_id)
         if path in files:
-            content = _file_bytes(files[path])
+            content = file_bytes(files[path])
     if content is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, FILE_NOT_FOUND)
     name = posixpath.basename(path) or "file"

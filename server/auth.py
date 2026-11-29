@@ -159,19 +159,19 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
 
 
-@router.post("/login", status_code=status.HTTP_204_NO_CONTENT)
-async def login(body: LoginRequest, request: Request, response: Response) -> None:
-    pool = require_pool(request)
-    found = (
-        await db.get_user_login(pool, body.email) if is_allowed(body.email) else None
-    )
+async def authenticate(pool: db.Pool, email: str, password: str) -> db.User | None:
+    """User kalau email diundang dan password cocok, selain itu None.
+
+    Dipakai endpoint `/auth/login` dan login UI Chainlit (`ui_chainlit/`).
+    """
+    found = await db.get_user_login(pool, email) if is_allowed(email) else None
     stored = found.password_hash if found and found.password_hash else _DUMMY_HASH
     # scrypt makan CPU ±50 ms; dijalankan di thread supaya request lain tidak tertahan.
-    ok = await asyncio.to_thread(verify_password, body.password, stored)
+    ok = await asyncio.to_thread(verify_password, password, stored)
     if found is None or not found.password_hash or not ok:
         # Alasan hanya di log server (browser tetap dapat pesan yang sama). Email
         # sengaja tidak ditulis ke log.
-        if not is_allowed(body.email):
+        if not is_allowed(email):
             reason = (
                 "email tidak ada di ALLOWED_EMAILS. Kalau .env baru diubah, "
                 "restart server (env dibaca saat start)"
@@ -181,11 +181,20 @@ async def login(body: LoginRequest, request: Request, response: Response) -> Non
         else:
             reason = "password salah"
         logger.warning("Login ditolak: %s", reason)
+        return None
+    return found.user
+
+
+@router.post("/login", status_code=status.HTTP_204_NO_CONTENT)
+async def login(body: LoginRequest, request: Request, response: Response) -> None:
+    pool = require_pool(request)
+    user = await authenticate(pool, body.email, body.password)
+    if user is None:
         raise _unauthorized(LOGIN_FAILED)
 
     token = new_session_token()
     expires = datetime.now(UTC) + SESSION_TTL
-    await db.create_session(pool, found.user.id, token_hash(token), expires)
+    await db.create_session(pool, user.id, token_hash(token), expires)
     response.set_cookie(
         SESSION_COOKIE,
         token,

@@ -18,6 +18,14 @@ dependencies = [
 ]
 
 [dependency-groups]
+# UI pembanding (Milestone 14). Bentrok dengan `dev`: chainlit butuh mcp<2, langgraph-api
+# terbaru (langgraph dev) butuh mcp>=2.3. Jadi dipasang di venv terpisah `.venv-chainlit`
+# (lihat `make chainlit`), bukan di `.venv` utama.
+chainlit = [
+    "chainlit==2.12.0",
+    "pytest>=9.1.1",
+    "anyio>=4.14.2",
+]
 dev = [
     "anyio>=4.14.2",
     "langgraph-cli[inmem]>=0.4.31",
@@ -29,15 +37,17 @@ dev = [
 # Struktur ala MA: modul ada di root (agent.py), bukan paket di src/.
 # Project tidak di-install sebagai paket; `langgraph dev` memuat ./agent.py langsung.
 package = false
+conflicts = [[{ group = "dev" }, { group = "chainlit" }]]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-addopts = "-m 'not integration and not db and not sandbox'"
+addopts = "-m 'not integration and not db and not sandbox and not chainlit'"
 markers = [
     "integration: memanggil API asli (LLM, web search). Butuh key di .env dan memakai token.",
     "db: butuh Postgres lokal (`make db`). Tanpa LLM, tanpa token.",
     "sandbox: butuh Docker + image sandbox (`make sandbox`). Tanpa LLM, tanpa token.",
+    "chainlit: UI Chainlit, hanya di venv `.venv-chainlit` (`make test-chainlit`).",
 ]
 # Warning dari dalam library (bukan kode kita), supaya output test tetap bersih.
 filterwarnings = [

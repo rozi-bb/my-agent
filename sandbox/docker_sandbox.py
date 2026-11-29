@@ -319,8 +319,13 @@ def _file_error(result: subprocess.CompletedProcess[bytes]) -> str | None:
     return stderr.decode(errors="replace").strip()[:300] or "gagal"
 
 
-def sandbox_from_env(runner: Runner = run_docker) -> DockerSandbox | None:
+def sandbox_from_env(
+    runner: Runner = run_docker, *, cleanup: bool = True
+) -> DockerSandbox | None:
     """Sandbox untuk server. `None` (agent tanpa `execute`) kalau dimatikan/tidak siap.
+
+    `cleanup=False` dipakai UI Chainlit (`ui_chainlit/`): proses itu jalan berdampingan
+    dengan `make server`, jadi tidak boleh menghapus container milik server.
 
     `SANDBOX=off` mematikan. Docker mati atau image belum di-build → peringatan di
     log, server tetap jalan tanpa `execute`.
@@ -342,7 +347,8 @@ def sandbox_from_env(runner: Runner = run_docker) -> DockerSandbox | None:
         return None
     sandbox = DockerSandbox(runner=runner)
     # Sisa container dari server sebelumnya (misalnya mati mendadak).
-    sandbox.remove_all()
+    if cleanup:
+        sandbox.remove_all()
     return sandbox
 
 

@@ -1,4 +1,4 @@
-.PHONY: help install dev serve server db sandbox sandbox-clean test-sandbox ui ui-dev test test-db integration-tests lint format
+.PHONY: help install dev serve server chainlit test-chainlit db sandbox sandbox-clean test-sandbox ui ui-dev test test-db integration-tests lint format
 
 help:
 	@echo 'Targets:'
@@ -6,6 +6,8 @@ help:
 	@echo '  dev                 Install dependency + dev tools (uv)'
 	@echo '  serve               Jalankan langgraph dev (server lokal + Studio)'
 	@echo '  server              Jalankan server FastAPI (server/) di http://127.0.0.1:8100'
+	@echo '  chainlit            UI pembanding Chainlit di http://127.0.0.1:8200/chat (venv .venv-chainlit)'
+	@echo '  test-chainlit       Tes UI Chainlit (venv .venv-chainlit, tanpa LLM)'
 	@echo '  db                  Nyalakan Postgres lokal (docker compose)'
 	@echo '  sandbox             Build image sandbox untuk tool execute (Docker)'
 	@echo '  sandbox-clean       Hapus semua container sandbox (file di data/sandboxes tetap)'
@@ -32,6 +34,19 @@ serve:
 server:
 	mkdir -p data/sandboxes
 	uv run uvicorn server.app:app --env-file .env --reload --reload-exclude data --port 8100
+
+# Chainlit bentrok dengan dependency dev (mcp<2 vs >=2.3), jadi punya venv sendiri.
+# Config + terjemahan Chainlit ada di ui_chainlit/.chainlit/. Tanpa `chainlit run`
+# (alasannya di ui_chainlit/serve.py).
+CHAINLIT = UV_PROJECT_ENVIRONMENT=.venv-chainlit CHAINLIT_APP_ROOT=ui_chainlit PYTHONPATH=. \
+	uv run --no-dev --group chainlit
+
+chainlit:
+	mkdir -p data/sandboxes
+	$(CHAINLIT) --env-file .env uvicorn ui_chainlit.serve:app --host 127.0.0.1 --port 8200
+
+test-chainlit:
+	$(CHAINLIT) pytest -q -m chainlit tests/chainlit_tests
 
 db:
 	docker compose up -d --wait

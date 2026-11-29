@@ -145,6 +145,21 @@ Sisa Tahap 2:
 - [ ] ⏸ Langkah 25: biaya per user vs harga paket (ditahan dulu, ikut Langkah 14)
 - [ ] ~~Langkah 26: error dan uptime server~~ (dicoret: tidak ada server)
 
+### Milestone 14: UI pembanding Chainlit
+Tujuan: membandingkan Chainlit (UI chat berbasis Python) dengan UI React + `useStream` kita. UI React tetap jadi UI utama. Chainlit jalan terpisah di port 8200, dengan agent, database, dan akun yang sama.
+- [x] **(kamu)** Izinkan dependency `chainlit` (grup dependency terpisah, tidak ikut terpasang di server utama)
+- [x] `ui_chainlit/app.py`: rakit agent sekali saat start (`build_agent` + Postgres dari `server/db.py` + sandbox kalau siap) + perintah `make chainlit`
+- [x] Login lewat `@cl.password_auth_callback`, pakai tabel `users` dan cek password dari `server/auth.py`. `users.id` dikirim sebagai `Context.user_id`
+- [x] Chat: jawaban mengalir per token, satu thread LangGraph untuk satu sesi chat, thread dicatat di tabel `threads`
+- [x] Kartu tool + subagent pakai `cl.Step`, to-do pakai `cl.TaskList`
+- [x] Izin setujui/tolak (`interrupt`) pakai `cl.AskActionMessage`, lalu run dilanjutkan
+- [x] Tombol stop (`@cl.on_stop`) + timeout 5 menit, token tetap dicatat ke `usage_events`
+- [x] File hasil di `/workspace` tampil sebagai `cl.File` yang bisa di-download
+- [ ] (Opsional) Riwayat thread lama di sidebar Chainlit. Butuh data layer Chainlit, jadi kalau perlu dependency lagi, bilang dulu
+- [x] Unit test pakai model palsu: login, stream, izin, stop
+- [ ] Tes di browser pakai DeepSeek, skenarionya sama dengan M13b: riset + file, izin + reload, subagent + stop, lebar HP 375px
+- [ ] Catat perbandingannya di Catatan: jumlah baris kode, fitur yang ada dan tidak, tampilan, seberapa gampang diubah. Lalu putuskan: tetap React, pindah ke Chainlit, atau pakai dua-duanya
+
 ## Catatan
 
 Isi hasil baseline, skor eval, dan keputusan tiap sesi di sini.
@@ -364,3 +379,8 @@ Milestone 8 (human-in-the-loop):
 - Tes: 21 unit test baru (Docker palsu; total 186), 4 tes Docker asli (`make test-sandbox`: Python jalan, tanpa internet, uid 1000, `/etc` tidak bisa ditulis, env server tidak masuk, thread tidak saling lihat, timeout membunuh perintah), 1 tes DB baru (daftar + download file `/workspace`, symlink ke luar ditolak). DB 40 lolos.
 - DeepSeek asli (skrip, izin disetujui otomatis): "hitung 30 bilangan prima pertama pakai Python, simpan ke file" → `write_file /workspace/prima.py` → 1 izin `execute` → jumlah 1593 (benar), 2 file muncul di folder laptop, 9 detik. Belum dicoba lewat UI di browser (akun percobaan lama sudah dihapus).
 - Belum: folder `data/sandboxes/` thread lama tidak dibersihkan otomatis; chat lama (file di state) tidak bisa dibaca agent lagi, tapi tetap bisa di-download.
+
+### 2026-11-29 — Chainlit masuk roadmap sebagai pembanding (Milestone 14)
+- Keputusan M13 (React + `useStream`) tetap berlaku. Chainlit dibuat sebagai UI kedua, khusus untuk perbandingan.
+- Chainlit memanggil `build_agent` langsung, tidak lewat endpoint `/threads/...`. Akibatnya kode stream, izin, stop, dan hitung token ditulis ulang pakai cara Chainlit. Biaya ini sengaja ikut dibandingkan.
+- Agent, database, akun, dan sandbox tetap sama, jadi perbedaannya hanya di sisi UI.

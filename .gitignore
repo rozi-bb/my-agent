@@ -5,6 +5,7 @@
 
 # Python
 .venv/
+.venv-chainlit/
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -27,3 +28,7 @@ ui/dist/
 
 # Isi /workspace sandbox per thread (sandbox/)
 data/
+
+# Chainlit: file sesi + salinan terjemahan bawaan (dibuat ulang saat start)
+ui_chainlit/.files/
+ui_chainlit/.chainlit/translations/

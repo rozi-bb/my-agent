@@ -58,22 +58,32 @@ Konsekuensi pilihan A:
 
 ```mermaid
 flowchart LR
-    U["User (browser)"] --> UI["UI<br/>Langkah 16"]
-    UI -->|"HTTPS + SSE"| API["FastAPI server/<br/>login · cek limit · chat · webhook"]
-    API -->|"astream + context user_id"| AG["Deep agent<br/>agent.py"]
-    AG --> LLM["DeepSeek API"]
-    AG --> T["Tools<br/>web_search · fetch_url"]
-    AG --> SA["Subagent<br/>general-purpose (bawaan)"]
+    U["User (browser)"] --> UI["UI React<br/>useStream"]
+    UI -->|"HTTPS + SSE<br/>/commands · /stream/events"| API["FastAPI server/<br/>login · thread · chat · file"]
+    API -->|"astream_events v3<br/>+ context user_id"| AG
+
+    subgraph AG["Deep agent (agent.py)"]
+        direction TB
+        P["System prompt<br/>instructions.md + /memories/profil.md"]
+        MW["Middleware<br/>to-do · tanggal hari ini<br/>batas per run: web_search 10 · task 3 · model 30"]
+        T["Tools<br/>web_search · fetch_url<br/>bawaan: file · write_todos · task"]
+        SA["Subagent<br/>general-purpose (bawaan)"]
+        PERM["Izin file<br/>.env ditolak · /skills/ hanya-baca<br/>tulis /memories/ minta izin user"]
+    end
+
+    AG --> LLM["DeepSeek API<br/>deepseek-v4-pro"]
     AG --> BE["CompositeBackend"]
     BE --> ST["StateBackend<br/>workspace per thread"]
     BE --> MEM["StoreBackend /memories/<br/>namespace per user"]
-    BE --> SK["/skills/<br/>hanya-baca"]
-    API --> DB[("Postgres<br/>checkpoint · store · users · usage · payments")]
+    BE --> SK["FilesystemBackend /skills/<br/>hanya-baca"]
+    API --> DB[("Postgres<br/>checkpoint · store · users · sessions · threads · usage_events")]
     AG -.->|"checkpointer + store"| DB
-    API --> PAY["Payment gateway<br/>Langkah 15"]
     AG -.->|"trace"| LS["LangSmith"]
-    BE -.->|"T3"| SB["Sandbox container<br/>execute"]
+    API -.->|"belum"| PAY["Cek kuota + payment gateway<br/>Langkah 14–15"]
+    BE -.->|"belum (T3)"| SB["Sandbox container<br/>execute"]
 ```
+
+Garis putus-putus berlabel "belum" artinya komponennya belum dibuat.
 
 ## 5. Alur satu permintaan
 

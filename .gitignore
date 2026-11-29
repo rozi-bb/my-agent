@@ -24,3 +24,6 @@ dist/
 # UI (npm)
 node_modules/
 ui/dist/
+
+# Isi /workspace sandbox per thread (sandbox/)
+data/

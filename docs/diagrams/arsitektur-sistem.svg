@@ -40,8 +40,8 @@
 <text x="348" y="249" fill="#60697b" font-size="8" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">DATA AKUN</text>
 <rect x="312" y="336" width="72" height="12" rx="2" fill="#f3f7ff"/>
 <text x="348" y="345" fill="#60697b" font-size="8" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">STATE+MEMORY</text>
-<rect x="576" y="240" width="72" height="12" rx="2" fill="#f3f7ff"/>
-<text x="612" y="249" fill="#60697b" font-size="8" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">BELUM DIBUAT</text>
+<rect x="584" y="240" width="56" height="12" rx="2" fill="#f3f7ff"/>
+<text x="612" y="249" fill="#60697b" font-size="8" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">DITAHAN</text>
 <rect x="596" y="336" width="32" height="12" rx="2" fill="#f3f7ff"/>
 <text x="612" y="345" fill="#60697b" font-size="8" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">TRACE</text>
 <rect x="400" y="40" width="160" height="56" rx="6" fill="#f3f7ff"/>
@@ -84,10 +84,10 @@
 <text x="216" y="343" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">threads · usage_events</text>
 <rect x="664" y="232" width="160" height="56" rx="6" fill="#f3f7ff"/>
 <rect x="664" y="232" width="160" height="56" rx="6" fill="#172137" stroke="#172137" stroke-width="1" stroke-dasharray="4,3" fill-opacity="0.02" stroke-opacity="0.2"/>
-<rect x="672" y="238" width="32" height="12" rx="2" fill="none" stroke="#172137" stroke-width="0.8" stroke-opacity="0.2"/>
-<text x="688" y="247" fill="#60697b" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">NANTI</text>
+<rect x="672" y="238" width="40" height="12" rx="2" fill="none" stroke="#172137" stroke-width="0.8" stroke-opacity="0.2"/>
+<text x="692" y="247" fill="#60697b" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">DITAHAN</text>
 <text x="744" y="267" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">Kuota &amp; pembayaran</text>
-<text x="744" y="283" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">Langkah 14–15</text>
+<text x="744" y="283" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">Langkah 14–15, ditahan</text>
 <rect x="664" y="328" width="160" height="56" rx="6" fill="#f3f7ff"/>
 <rect x="664" y="328" width="160" height="56" rx="6" fill="#172137" stroke="#172137" stroke-width="1" fill-opacity="0.03" stroke-opacity="0.3"/>
 <rect x="672" y="334" width="28" height="12" rx="2" fill="none" stroke="#172137" stroke-width="0.8" stroke-opacity="0.22"/>
@@ -107,9 +107,9 @@
 <rect x="441" y="548" width="14" height="10" rx="2" fill="#455066" stroke="#60697b" stroke-width="1" fill-opacity="0.1"/>
 <text x="461" y="556" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Pengguna</text>
 <rect x="530" y="548" width="14" height="10" rx="2" fill="#172137" stroke="#172137" stroke-width="1" stroke-dasharray="4,3" fill-opacity="0.02" stroke-opacity="0.2"/>
-<text x="550" y="556" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Belum dibuat</text>
+<text x="550" y="556" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Ditahan dulu</text>
 <path d="M 639,553 H 667" fill="none" stroke="#1d4ce9" stroke-width="1.4" marker-end="url(#arsitektur-sistem-arrow-accent)"/>
 <text x="675" y="556" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Alur utama</text>
 <path d="M 754,553 H 782" fill="none" stroke="#455066" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arsitektur-sistem-arrow)"/>
-<text x="790" y="556" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Async / belum</text>
+<text x="790" y="556" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Async / ditahan</text>
       </svg>

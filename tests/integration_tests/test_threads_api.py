@@ -13,6 +13,7 @@ import threading
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -125,6 +126,7 @@ def emails(monkeypatch: pytest.MonkeyPatch) -> tuple[str, str]:
 async def h(
     db_url: str,  # noqa: F811
     emails: tuple[str, str],
+    tmp_path: Path,
 ) -> AsyncIterator[Harness]:
     box: dict[str, ScriptedModel] = {"model": scripted([])}
     model = DelegatingModel(messages=iter([]), box=box)
@@ -134,7 +136,7 @@ async def h(
             model=model, checkpointer=checkpointer, store=store
         )
 
-    app = create_app(factory, _opener(db_url))
+    app = create_app(factory, _opener(db_url), workspaces_dir=tmp_path)
     server = uvicorn.Server(
         uvicorn.Config(
             app,
@@ -747,3 +749,38 @@ async def test_list_and_download_workspace_files(h: Harness) -> None:
         f"/threads/{thread_id}/files/content", params={"path": "/memories/profil.md"}
     )
     assert missing.status_code == 404
+
+
+async def test_sandbox_workspace_files_listed_and_downloaded(h: Harness) -> None:
+    """File di /workspace sandbox (folder di laptop) ikut tampil; symlink tidak diikuti."""
+    thread_id = str(uuid.uuid4())
+    h.use(scripted([AIMessage("Halo.")]))
+    await _start(h, thread_id, "Halo")
+    await _finish(h, thread_id)
+
+    folder = Path(h.app.state.workspaces_dir) / thread_id
+    (folder / "data").mkdir(parents=True)
+    (folder / "data" / "hasil.csv").write_text("a,b\n1,2\n")
+    secret = folder.parent / "rahasia.txt"
+    secret.write_text("jangan bocor")
+    (folder / "bocor.txt").symlink_to(secret)
+
+    listed = (await h.client.get(f"/threads/{thread_id}/files")).json()
+    assert [(f["path"], f["size"]) for f in listed] == [
+        ("/workspace/data/hasil.csv", 8)
+    ]
+    assert listed[0]["modified_at"]
+
+    ok = await h.client.get(
+        f"/threads/{thread_id}/files/content",
+        params={"path": "/workspace/data/hasil.csv"},
+    )
+    assert ok.status_code == 200
+    assert ok.content == b"a,b\n1,2\n"
+    assert ok.headers["content-type"] == "application/octet-stream"
+
+    for path in ["/workspace/bocor.txt", "/workspace/../rahasia.txt", "/workspace/"]:
+        response = await h.client.get(
+            f"/threads/{thread_id}/files/content", params={"path": path}
+        )
+        assert response.status_code == 404, path

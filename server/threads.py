@@ -32,7 +32,8 @@ import posixpath
 import uuid
 import warnings
 from collections.abc import AsyncIterator
-from datetime import datetime
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
@@ -42,6 +43,8 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 from pydantic import BaseModel, Field, ValidationError
 
+from sandbox import WORKDIR, list_workspace_files, read_workspace_file
+from sandbox.docker_sandbox import SandboxError, check_thread_id
 from server import auth, db
 from server.protocol import (
     COMPLETED,
@@ -566,9 +569,22 @@ def _file_bytes(data: Any) -> bytes:
 
 
 async def _workspace_files(request: Request, thread_id: str) -> dict[str, Any]:
+    """File workspace di state thread (tanpa sandbox, atau chat lama sebelum sandbox)."""
     state = await _agent(request).aget_state(_config(thread_id))
     files = (state.values or {}).get("files") or {}
     return files if isinstance(files, dict) else {}
+
+
+def _sandbox_dir(request: Request, thread_id: str) -> Path | None:
+    """Folder `/workspace` thread ini di laptop (`data/sandboxes/<id>`), kalau ada."""
+    root = getattr(request.app.state, "workspaces_dir", None)
+    if root is None:
+        return None
+    try:
+        check_thread_id(thread_id)
+    except SandboxError:
+        return None
+    return Path(root) / thread_id
 
 
 @router.get("/threads/{thread_id}/files")
@@ -578,7 +594,7 @@ async def list_files(
     """File yang ditulis agent di workspace thread ini (bukan `/memories/`)."""
     await _check_owner(auth.require_pool(request), user, thread_id)
     files = await _workspace_files(request, thread_id)
-    return [
+    found = [
         FileOut(
             path=path,
             size=len(_file_bytes(data)),
@@ -586,6 +602,12 @@ async def list_files(
         )
         for path, data in sorted(files.items())
     ]
+    folder = _sandbox_dir(request, thread_id)
+    if folder is not None:
+        for path, info in await asyncio.to_thread(list_workspace_files, folder):
+            modified = datetime.fromtimestamp(info.st_mtime, tz=UTC).isoformat()
+            found.append(FileOut(path=path, size=info.st_size, modified_at=modified))
+    return found
 
 
 @router.get("/threads/{thread_id}/files/content")
@@ -596,13 +618,20 @@ async def download_file(
     path: str = Query(min_length=1, max_length=1_000),
 ) -> Response:
     await _check_owner(auth.require_pool(request), user, thread_id)
-    files = await _workspace_files(request, thread_id)
-    if path not in files:
+    content: bytes | None = None
+    folder = _sandbox_dir(request, thread_id)
+    if folder is not None and path.startswith(WORKDIR + "/"):
+        content = await asyncio.to_thread(read_workspace_file, folder, path)
+    else:
+        files = await _workspace_files(request, thread_id)
+        if path in files:
+            content = _file_bytes(files[path])
+    if content is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, FILE_NOT_FOUND)
     name = posixpath.basename(path) or "file"
     safe_name = "".join(c if c.isalnum() or c in "._- " else "_" for c in name)
     return Response(
-        _file_bytes(files[path]),
+        content,
         # Selalu diunduh, tidak pernah dibuka sebagai halaman: isi file ditulis agent
         # (bisa dari teks web), jadi jangan sampai jadi HTML/JS yang jalan di situs kita.
         media_type="application/octet-stream",

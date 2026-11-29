@@ -16,8 +16,13 @@ class ScriptedModel(GenericFakeChatModel):
     """Membalas sesuai naskah dan mencatat prompt yang diterimanya di `seen`."""
 
     seen: list[list[BaseMessage]] = []
+    # Nama tool yang ditawarkan ke model pada panggilan terakhir.
+    bound_tools: list[str] = []
 
     def bind_tools(self, tools: Sequence[Any], **kwargs: Any) -> ScriptedModel:
+        self.bound_tools = [
+            getattr(t, "name", None) or t.get("name", "") for t in tools
+        ]
         return self
 
     def _generate(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> Any:

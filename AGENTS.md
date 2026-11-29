@@ -14,6 +14,7 @@ Konteks: `docs/prd.md` · Desain: `docs/architecture.md` · Task: `docs/roadmap.
 - Test:      `uv run pytest -q` (unit saja, tanpa panggil API)
 - Integrasi: `uv run pytest -q -m integration` (panggil API asli, pakai token)
 - Tes DB:    `make test-db` (butuh `make db`, tanpa LLM)
+- Sandbox:   `make sandbox` (build image Docker untuk `execute`) · tes: `make test-sandbox` (Docker asli, tanpa LLM)
 - Lint:      `uv run ruff check .` · Format: `uv run ruff format .`
 - Dataset eval: `uv run python -m evals.dataset` (upload/sinkron kasus PRD #15 ke LangSmith)
 - Eval:      `uv run python -m evals.run_eval [--stage tools] [--repetitions 1] [--cases 1,2]` (panggil API asli, pakai token)
@@ -21,7 +22,7 @@ Konteks: `docs/prd.md` · Desain: `docs/architecture.md` · Task: `docs/roadmap.
 ## Struktur
 Agent `agent.py` · Prompt `instructions.md` · Skills `skills/`
 Subagent `subagents.py` · Tools `tools/` · Memory `memory.py`
-Backend `server/` · UI `ui/` · Eval `evals/` · Test `tests/`
+Backend `server/` · UI `ui/` · Sandbox `sandbox/` · Eval `evals/` · Test `tests/`
 Folder yang belum ada dibuat saat task-nya muncul di roadmap.
 
 ## Rules
@@ -49,7 +50,8 @@ Folder yang belum ada dibuat saat task-nya muncul di roadmap.
 - Tes endpoint chat (`tests/integration_tests/test_threads_api.py`) menjalankan uvicorn asli di port acak, karena `httpx.ASGITransport` menahan seluruh respons SSE sampai selesai. Model pakai `DelegatingModel` karena agent server dirakit sekali saat start.
 - Cek dengan SDK `useStream` asli (Node, tanpa browser): `cd ui && API_URL=... CHECK_EMAIL=... CHECK_PASSWORD=... npm run check:protocol` (`CHECK_MODE=fake` untuk server tes bermodel palsu).
 - UI: `ui/` React + Vite + `useStream`. Alamat thread pakai hash (`#/t/<id>`) supaya tidak bentrok dengan path API. FastAPI menyajikan `ui/dist` di `/` (dipasang paling akhir, route API menang). Markdown via `react-markdown` tanpa HTML mentah.
-- `execute` hanya muncul ke model kalau backend-nya sandbox. Backend default (StateBackend) tidak bisa menjalankan perintah.
+- `execute` hanya muncul ke model kalau backend default-nya sandbox. Server memasang `DockerSandbox` (`sandbox/`, container per thread, `/workspace` = `data/sandboxes/<thread_id>/`) kalau Docker + image siap; `langgraph dev`, eval, dan unit test tanpa sandbox (StateBackend). Dengan sandbox, aturan izin file wajib dibatasi ke route (`memory.SANDBOX_FILE_PERMISSIONS`), karena deepagents menolak aturan yang berlaku ke backend yang bisa `execute`.
+- `make server` tidak memantau `data/` (`--reload-exclude data`), supaya file `.py` tulisan agent tidak me-restart server di tengah run.
 
 ## Workflow
 - Kerjakan SATU task belum-tercentang dari roadmap.md per sesi.

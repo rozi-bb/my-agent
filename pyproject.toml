@@ -33,10 +33,11 @@ package = false
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-addopts = "-m 'not integration and not db'"
+addopts = "-m 'not integration and not db and not sandbox'"
 markers = [
     "integration: memanggil API asli (LLM, web search). Butuh key di .env dan memakai token.",
     "db: butuh Postgres lokal (`make db`). Tanpa LLM, tanpa token.",
+    "sandbox: butuh Docker + image sandbox (`make sandbox`). Tanpa LLM, tanpa token.",
 ]
 # Warning dari dalam library (bukan kode kita), supaya output test tetap bersih.
 filterwarnings = [

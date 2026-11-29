@@ -13,7 +13,7 @@
 | 4 | Backend file | **CompositeBackend** | workspace per thread, memory per user, skills hanya-baca |
 | 5 | Model | DeepSeek `deepseek-v4-pro` (agent utama dan subagent) | murah; bisa diganti lewat env |
 | 6 | Human-in-the-loop | tulis `/memories/` dan `execute` | cegah memory diracuni; efek nyata |
-| 7 | Eksekusi kode | belum ada sampai T3, nanti sandbox container sendiri | menjalankan kode di server berbahaya |
+| 7 | Eksekusi kode | sandbox Docker sendiri, satu container per thread (bagian 6.10) | menjalankan kode di laptop/server berbahaya |
 | 8 | Database | Postgres: checkpointer + store + tabel aplikasi | satu database untuk semua |
 | 9 | UI | React + `useStream` (`@langchain/react`) | server FastAPI kita bicara Agent Streaming Protocol v2, jadi hook bawaan bisa dipakai apa adanya |
 
@@ -103,9 +103,9 @@ Di deep agent, loop berpikir → panggil tool → ulang sudah bawaan. Yang dides
 | `task` | bawaan deep agent | — | T1 ✅ |
 | `web_search` | Tavily | `tools/web_search.py` | T1 |
 | `fetch_url` | httpx + ekstrak teks | `tools/fetch_url.py` | T1, opsional |
-| `execute` | backend sandbox | `sandbox/` | T3 |
+| `execute` | backend sandbox (Docker) | `sandbox/` | T3 ✅ |
 
-`execute` sebenarnya terdaftar, tapi hanya muncul ke model kalau backend-nya sandbox. Dengan StateBackend, agent tidak bisa menjalankan perintah apa pun.
+`execute` hanya muncul ke model kalau backend default-nya sandbox. Server memasang sandbox Docker kalau Docker jalan dan image sudah di-build (`make sandbox`); kalau tidak, backend default StateBackend dan agent tidak bisa menjalankan perintah apa pun. `langgraph dev`, eval, dan unit test jalan tanpa sandbox.
 
 ### 6.2 Subagent
 
@@ -125,13 +125,14 @@ Skills dipakai untuk memindahkan instruksi panjang keluar dari `instructions.md`
 
 | Path di agent | Backend | Isi | Umur |
 |---|---|---|---|
-| `/` (default) | StateBackend | workspace: file kerja dan hasil | selama thread ada |
+| `/` (default) | `DockerSandbox` (server, kalau Docker siap) | filesystem container; folder kerja `/workspace` = `data/sandboxes/<thread_id>/` di laptop | file di `/workspace` permanen, sisanya sampai container dihapus |
+| `/` (cadangan) | StateBackend | workspace di state (tanpa sandbox, dan chat lama sebelum sandbox) | selama thread ada |
 | `/memories/` | StoreBackend, namespace `("memories", user_id)` | `profil.md`: preferensi dan fakta user | permanen, per user |
 | `/skills/` | FilesystemBackend ke folder `skills/`, `virtual_mode=True` | `SKILL.md` | ikut kode |
 
 ```python
 backend = CompositeBackend(
-    default=StateBackend(),
+    default=sandbox or StateBackend(),  # sandbox: DockerSandbox, lihat 6.10
     routes={
         "/memories/": StoreBackend(namespace=memory_namespace),  # wajib ada user_id
         "/skills/": FilesystemBackend(root_dir=HERE / "skills", virtual_mode=True),
@@ -163,12 +164,14 @@ permissions = [
 
 Aturan dicek berurutan, aturan pertama yang cocok yang dipakai. Mode `interrupt` butuh checkpointer.
 
+Dengan sandbox, deepagents menolak aturan yang berlaku ke backend default (aturan path tidak ada artinya kalau `cat` lewat `execute` bisa membaca apa saja). Jadi `memory.SANDBOX_FILE_PERMISSIONS` membatasi aturan `.env` ke `/memories/` dan `/skills/` saja. Workspace sandbox tetap aman dari kebocoran rahasia karena container-nya memang tidak berisi `.env` atau env apa pun.
+
 ### 6.6 Human-in-the-loop
 
 | Aksi | Mekanisme | Pilihan user |
 |---|---|---|
 | Tulis/edit `/memories/**` | `FilesystemPermission(mode="interrupt")` | setuju / tolak |
-| `execute` (T3) | `interrupt_on={"execute": True}` | setuju / edit / tolak |
+| `execute` | `interrupt_on={"execute": True}` (hanya kalau sandbox dipasang; subagent `general-purpose` ikut) | setuju / tolak |
 
 Tulis file di workspace tidak butuh izin: workspace terpisah per thread dan tidak menyentuh apa pun di luar.
 
@@ -201,6 +204,22 @@ Peringkas percakapan bawaan aktif saat konteks mencapai 85% context window model
 
 - `AGENT_MODEL` (default `deepseek:deepseek-v4-pro`) untuk agent utama dan subagent `general-purpose`.
 - Ganti provider cukup ubah env + tambah paket integrasinya, tanpa ubah kode.
+
+### 6.10 Sandbox (`sandbox/`)
+
+`DockerSandbox` (`sandbox/docker_sandbox.py`) adalah `BaseSandbox` deepagents di atas CLI `docker` (tanpa dependency Python baru). File tools bawaan (`read_file`, `write_file`, `ls`, …) dan `execute` sama-sama bekerja di filesystem container, jadi skrip yang ditulis agent langsung bisa dijalankan.
+
+| Hal | Isi |
+|---|---|
+| Container | satu per thread, nama `my-agent-sb-<thread_id>`, dibuat saat pertama dipakai. Thread diambil dari config run, jadi subagent memakai container thread-nya |
+| Image | `my-agent-sandbox:1` dari `sandbox/Dockerfile` (`python:3.13-slim`, user `sandbox` uid 1000). Build: `make sandbox` |
+| File | `/workspace` di-mount dari `data/sandboxes/<thread_id>/` (di-ignore git). Tetap ada walaupun container dihapus atau server restart; daftar + download di UI membaca folder ini tanpa mengikuti symlink |
+| Pengaman | `--network none`, `--read-only` (yang bisa ditulis hanya `/workspace` dan `/tmp` 64 MB), `--cap-drop ALL`, `no-new-privileges`, bukan root, env hanya `HOME`, RAM 512 MB, 1 CPU, maks 256 proses |
+| Per perintah | izin user dulu; `timeout -s KILL` 60 detik (maks 300) di dalam container; output dipotong 30.000 karakter |
+| Umur | container dihapus saat server mati dan saat server start (sisa dari crash); `make sandbox-clean` menghapus manual |
+| Kalau tidak siap | `SANDBOX=off`, Docker mati, atau image belum ada → peringatan di log, server jalan tanpa `execute` |
+
+Batasan: tanpa internet, jadi `pip install` tidak bisa (hanya library bawaan Python). Belum ada pembersihan folder `data/sandboxes/` untuk thread lama.
 
 ## 7. Backend dan data (Langkah 10–15)
 
@@ -256,7 +275,7 @@ Payment gateway lokal (misal Midtrans atau Xendit) → webhook ke `/billing/webh
 - API key hanya di server (`.env`), tidak pernah dikirim ke frontend.
 - Isolasi user: `thread_id` selalu dicek kepemilikannya, memory dipisah per `user_id`.
 - Agent tidak punya akses ke disk server, kecuali folder `skills/` yang hanya-baca.
-- `execute` hanya di sandbox (T3): container terpisah, tanpa secret, tanpa akses ke jaringan internal, CPU/RAM/waktu dibatasi. `LocalShellBackend` hanya boleh di laptop untuk eksperimen.
+- `execute` hanya di sandbox: container terpisah per thread, tanpa secret, tanpa jaringan sama sekali, CPU/RAM/waktu dibatasi (bagian 6.10). `LocalShellBackend` tidak dipakai.
 - Prompt injection: guardrails di `instructions.md`, izin user untuk tulis memory, dan tes injection dari file dan hasil web.
 
 ## 9. Observability dan eval

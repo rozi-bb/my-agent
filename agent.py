@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from deepagents import create_deep_agent
+from deepagents.backends.protocol import SandboxBackendProtocol
 from langchain.agents.middleware import (
     ModelCallLimitMiddleware,
     TodoListMiddleware,
@@ -22,7 +23,13 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.store.base import BaseStore
 from langgraph.types import Checkpointer
 
-from memory import FILE_PERMISSIONS, PROFILE_PATH, SKILLS_ROUTE, build_backend
+from memory import (
+    FILE_PERMISSIONS,
+    PROFILE_PATH,
+    SANDBOX_FILE_PERMISSIONS,
+    SKILLS_ROUTE,
+    build_backend,
+)
 from today import TodayMiddleware
 from tools.fetch_url import fetch_url
 from tools.web_search import web_search
@@ -72,6 +79,7 @@ def build_agent(
     model: str | BaseChatModel = MODEL,
     checkpointer: Checkpointer | None = None,
     store: BaseStore | None = None,
+    sandbox: SandboxBackendProtocol | None = None,
 ) -> CompiledStateGraph:
     """Rakit agent.
 
@@ -80,6 +88,10 @@ def build_agent(
     agent langsung mengisi keduanya, karena izin tulis memory (interrupt) butuh
     checkpointer dan `/memories/` butuh store. Unit test mengganti `model` dengan
     model palsu supaya tidak memanggil API.
+
+    `sandbox` (diisi server, lihat `sandbox/`) memunculkan tool `execute`; tiap
+    perintah menunggu persetujuan user. Tanpa sandbox, agent tidak bisa menjalankan
+    perintah apa pun.
     """
     return create_deep_agent(
         model=model,
@@ -97,14 +109,17 @@ def build_agent(
         ],
         context_schema=Context,
         # Workspace per thread, `/memories/` per user di store (lihat memory.py).
-        backend=build_backend(),
+        backend=build_backend(sandbox),
         # Dimuat ke system prompt di awal tiap thread; dilewati kalau belum ada.
         memory=[PROFILE_PATH],
         # Skill: daftar nama + deskripsi masuk prompt; isi lengkap dibaca saat cocok.
         skills=[SKILLS_ROUTE],
         # `/skills/**` hanya-baca; tulis/edit `/memories/**` menunggu persetujuan user.
         # Subagent `general-purpose` mewarisi aturan ini.
-        permissions=FILE_PERMISSIONS,
+        # Dengan sandbox, aturan dibatasi ke route (lihat memory.py).
+        permissions=SANDBOX_FILE_PERMISSIONS if sandbox else FILE_PERMISSIONS,
+        # Menjalankan perintah = efek nyata, jadi selalu minta izin (setuju/tolak).
+        interrupt_on={"execute": True} if sandbox else None,
         checkpointer=checkpointer,
         store=store,
         name="my-agent",

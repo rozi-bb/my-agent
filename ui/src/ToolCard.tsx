@@ -31,6 +31,7 @@ const TOOL_LABEL: Record<string, string> = {
   glob: "Cari file",
   grep: "Cari isi file",
   task: "Subagent",
+  execute: "Jalankan perintah",
 };
 
 /** Ringkasan satu baris argumen tool, misalnya query pencarian atau path file. */
@@ -38,6 +39,7 @@ function summary(call: ToolCallView): string {
   const a = call.args;
   const pick = a.query ?? a.url ?? a.file_path ?? a.path ?? a.pattern ?? a.description;
   if (typeof pick === "string") return pick;
+  if (typeof a.command === "string") return a.command.split("\n")[0];
   if (call.name === "write_todos" && Array.isArray(a.todos)) return `${a.todos.length} item`;
   return "";
 }

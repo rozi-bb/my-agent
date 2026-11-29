@@ -140,7 +140,7 @@ Sisa Tahap 2:
 - [ ] Fitur baru dari masukan user (balik ke Langkah 9)
 - [ ] ⏸ Langkah 14: paket dan limit usage (ditahan dulu)
 - [ ] ⏸ Langkah 15: pembayaran (ditahan dulu)
-- [ ] Sandbox container untuk `execute` (`sandbox/`)
+- [x] Sandbox container untuk `execute` (`sandbox/`)
 - [ ] Langkah 24: kualitas agent
 - [ ] ⏸ Langkah 25: biaya per user vs harga paket (ditahan dulu, ikut Langkah 14)
 - [ ] ~~Langkah 26: error dan uptime server~~ (dicoret: tidak ada server)
@@ -354,3 +354,13 @@ Milestone 8 (human-in-the-loop):
 - Ini project pribadi, jadi jalan di laptop saja. Semua yang butuh server dicoret: Langkah 20–23 (VPS, domain, HTTPS, env production, backup, rilis), bagikan ke teman, Langkah 26 (uptime).
 - Paket + limit usage (Langkah 14), pembayaran (Langkah 15), dan hitung biaya per paket (Langkah 25) **ditahan**, tidak dicoret. Bisa dilanjut kalau nanti mau dibuka ke orang lain.
 - Catatan lama yang menyebut "Langkah 20" (mis. wajib 1 worker) tetap berlaku untuk server lokal.
+
+### 2026-11-29 — sandbox Docker untuk `execute` selesai
+- `sandbox/docker_sandbox.py`: `DockerSandbox` (turunan `BaseSandbox`) lewat CLI `docker`, tanpa dependency Python baru. Satu container per thread, `/workspace` = `data/sandboxes/<thread_id>/`. Tanpa jaringan, root hanya-baca, bukan root, tanpa env, RAM 512 MB, 1 CPU, 256 proses, 60 detik per perintah, output maks 30.000 karakter. Detail: architecture.md 6.10.
+- `agent.py`: `build_agent(..., sandbox=...)` → backend default jadi sandbox + `interrupt_on={"execute": True}`. Server memasangnya kalau Docker + image siap (`make sandbox`), kalau tidak jalan tanpa `execute`.
+- Ketemu batasan deepagents: aturan izin file tidak boleh berlaku ke backend yang bisa `execute`. Aturan `.env` sekarang dibatasi ke `/memories/` + `/skills/` (`SANDBOX_FILE_PERMISSIONS`); container tidak berisi rahasia apa pun.
+- `make server` sekarang `--reload-exclude data`: tanpa itu, file `.py` tulisan agent me-restart server di tengah run.
+- `instructions.md`: bagian Sandbox (simpan di `/workspace/`, tanpa internet/pip, gabungkan perintah supaya tidak ditanya berkali-kali). UI: label "Jalankan perintah" di kartu tool.
+- Tes: 21 unit test baru (Docker palsu; total 186), 4 tes Docker asli (`make test-sandbox`: Python jalan, tanpa internet, uid 1000, `/etc` tidak bisa ditulis, env server tidak masuk, thread tidak saling lihat, timeout membunuh perintah), 1 tes DB baru (daftar + download file `/workspace`, symlink ke luar ditolak). DB 40 lolos.
+- DeepSeek asli (skrip, izin disetujui otomatis): "hitung 30 bilangan prima pertama pakai Python, simpan ke file" → `write_file /workspace/prima.py` → 1 izin `execute` → jumlah 1593 (benar), 2 file muncul di folder laptop, 9 detik. Belum dicoba lewat UI di browser (akun percobaan lama sudah dihapus).
+- Belum: folder `data/sandboxes/` thread lama tidak dibersihkan otomatis; chat lama (file di state) tidak bisa dibaca agent lagi, tapi tetap bisa di-download.

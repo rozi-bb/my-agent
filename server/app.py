@@ -12,8 +12,10 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
+from fastapi.staticfiles import StaticFiles
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.store.base import BaseStore
 from langgraph.types import Checkpointer
@@ -23,6 +25,9 @@ from server.db import StorageOpener, open_postgres, ping
 from server.protocol import SessionRegistry
 
 AgentFactory = Callable[[Checkpointer, BaseStore], CompiledStateGraph]
+
+# Hasil `npm run build` di ui/. Kalau belum di-build, server tetap jalan (API saja).
+UI_DIST = Path(__file__).resolve().parent.parent / "ui" / "dist"
 
 
 def default_agent_factory(
@@ -38,6 +43,7 @@ def default_agent_factory(
 def create_app(
     make_agent: AgentFactory = default_agent_factory,
     open_storage: StorageOpener = open_postgres,
+    ui_dir: Path | None = UI_DIST,
 ) -> FastAPI:
     """Rakit aplikasi. Unit test mengganti keduanya supaya tanpa LLM dan tanpa Postgres."""
 
@@ -77,6 +83,11 @@ def create_app(
         if not ok:
             response.status_code = 503
         return {"status": "ok" if ok else "error", "agent": agent, "db": db}
+
+    # UI React disajikan dari origin yang sama dengan API, jadi cookie login langsung
+    # berlaku tanpa CORS. Dipasang PALING AKHIR supaya route API selalu menang.
+    if ui_dir is not None and (ui_dir / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=ui_dir, html=True), name="ui")
 
     return app
 

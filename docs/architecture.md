@@ -227,6 +227,7 @@ Peringkas percakapan bawaan aktif saat konteks mencapai 85% context window model
 | GET | `/threads/{id}/state` | riwayat pesan + to-do + izin yang menunggu | 13 |
 | POST | `/threads/{id}/runs/{run_id}/cancel` | tombol stop | 13 |
 | GET | `/threads/{id}/files` · `/threads/{id}/files/content?path=` | daftar + download file hasil (lewat endpoint, bukan lewat agent) | 16 |
+| GET | `/` | UI React (hasil build `ui/dist`, dipasang paling akhir) | 16 |
 | GET | `/usage` | sisa kuota | 14 |
 | POST | `/billing/webhook` | notifikasi dari payment gateway | 15 |
 

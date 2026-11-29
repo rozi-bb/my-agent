@@ -1,4 +1,4 @@
-.PHONY: help install dev serve server db test test-db integration-tests lint format
+.PHONY: help install dev serve server db ui ui-dev test test-db integration-tests lint format
 
 help:
 	@echo 'Targets:'
@@ -7,6 +7,8 @@ help:
 	@echo '  serve               Jalankan langgraph dev (server lokal + Studio)'
 	@echo '  server              Jalankan server FastAPI (server/) di http://127.0.0.1:8100'
 	@echo '  db                  Nyalakan Postgres lokal (docker compose)'
+	@echo '  ui                  Build UI React (ui/dist), lalu disajikan oleh `make server`'
+	@echo '  ui-dev              UI mode dev di http://localhost:5173 (butuh `make server`)'
 	@echo '  test-db             Tes yang butuh Postgres lokal (tanpa LLM)'
 	@echo '  test                Unit test (tanpa panggil API)'
 	@echo '  integration-tests   Test yang panggil API asli (butuh key, pakai token)'
@@ -27,6 +29,12 @@ server:
 
 db:
 	docker compose up -d --wait
+
+ui:
+	cd ui && npm ci && npm run build
+
+ui-dev:
+	cd ui && npm run dev
 
 test:
 	uv run pytest -q

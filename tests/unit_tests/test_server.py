@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -34,7 +35,9 @@ class RecordingFactory:
 
 
 def _client(factory: RecordingFactory | None = None) -> TestClient:
-    return TestClient(create_app(factory or RecordingFactory(), db.open_memory))
+    return TestClient(
+        create_app(factory or RecordingFactory(), db.open_memory, ui_dir=None)
+    )
 
 
 def test_health_ok() -> None:
@@ -105,3 +108,26 @@ async def test_postgres_without_database_url_is_error(
     with pytest.raises(db.MissingDatabaseUrlError):
         async with db.open_postgres():
             pass
+
+
+def test_ui_build_served_without_shadowing_api(tmp_path: Path) -> None:
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<!doctype html><title>ui</title>")
+    (tmp_path / "assets" / "app.js").write_text("console.log(1)")
+    app = create_app(RecordingFactory(), db.open_memory, ui_dir=tmp_path)
+    with TestClient(app) as client:
+        page = client.get("/")
+        assert page.status_code == 200
+        assert "text/html" in page.headers["content-type"]
+        assert client.get("/assets/app.js").status_code == 200
+        # Route API tetap menang atas file statis.
+        assert client.get("/health").json()["agent"] == "ready"
+        assert client.get("/auth/me").status_code == 401
+        assert client.get("/threads").status_code == 401
+
+
+def test_without_ui_build_only_api(tmp_path: Path) -> None:
+    app = create_app(RecordingFactory(), db.open_memory, ui_dir=tmp_path)
+    with TestClient(app) as client:
+        assert client.get("/").status_code == 404
+        assert client.get("/health").status_code == 200

@@ -9,6 +9,8 @@ Konteks: `docs/prd.md` · Desain: `docs/architecture.md` · Task: `docs/roadmap.
 - Dev:       `uv run langgraph dev`
 - Database:  `make db` (Postgres lokal di port 5442, lewat docker compose)
 - Server:    `make server` (FastAPI `server/`, cek `curl localhost:8100/health`)
+- UI:        `make ui` (build `ui/dist`, lalu buka http://localhost:8100) · dev: `make ui-dev` (http://localhost:5173, proxy ke 8100)
+- Cek UI:    `cd ui && npm run typecheck`
 - Test:      `uv run pytest -q` (unit saja, tanpa panggil API)
 - Integrasi: `uv run pytest -q -m integration` (panggil API asli, pakai token)
 - Tes DB:    `make test-db` (butuh `make db`, tanpa LLM)
@@ -46,6 +48,7 @@ Folder yang belum ada dibuat saat task-nya muncul di roadmap.
 - Chat: server bicara Agent Streaming Protocol v2 supaya `useStream` (`@langchain/react`) bisa dipakai apa adanya. `server/protocol.py` = `astream_events(version="v3")` → event protokol + hitung token + penampung event per thread (`ThreadSession`). `server/threads.py` = endpoint `/threads/...` (commands, stream/events, state, cancel, files). Sesi + run aktif disimpan di memori proses, jadi uvicorn wajib 1 worker.
 - Tes endpoint chat (`tests/integration_tests/test_threads_api.py`) menjalankan uvicorn asli di port acak, karena `httpx.ASGITransport` menahan seluruh respons SSE sampai selesai. Model pakai `DelegatingModel` karena agent server dirakit sekali saat start.
 - Cek dengan SDK `useStream` asli (Node, tanpa browser): `cd ui && API_URL=... CHECK_EMAIL=... CHECK_PASSWORD=... npm run check:protocol` (`CHECK_MODE=fake` untuk server tes bermodel palsu).
+- UI: `ui/` React + Vite + `useStream`. Alamat thread pakai hash (`#/t/<id>`) supaya tidak bentrok dengan path API. FastAPI menyajikan `ui/dist` di `/` (dipasang paling akhir, route API menang). Markdown via `react-markdown` tanpa HTML mentah.
 - `execute` hanya muncul ke model kalau backend-nya sandbox. Backend default (StateBackend) tidak bisa menjalankan perintah.
 
 ## Workflow

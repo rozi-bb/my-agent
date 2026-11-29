@@ -124,10 +124,10 @@ Cara pakai tiap sesi: **"Baca docs/roadmap.md, kerjakan task belum-tercentang be
 - [x] Hapus `/chat` lama + `server/stream.py`, tes unit + DB, cek dengan `useStream` asli (Node) + DeepSeek
 
 #### Milestone 13b: UI React
-- [ ] `ui/` Vite + React + TypeScript (dependency npm sudah diizinkan), proxy ke FastAPI saat dev, hasil build disajikan FastAPI
-- [ ] Halaman login + daftar thread + chat (token mengalir, Markdown)
-- [ ] To-do list, kartu tool call + subagent, tombol setuju/tolak izin, tombol stop
-- [ ] Link download file hasil
+- [x] `ui/` Vite + React + TypeScript (dependency npm sudah diizinkan), proxy ke FastAPI saat dev, hasil build disajikan FastAPI
+- [x] Halaman login + daftar thread + chat (token mengalir, Markdown)
+- [x] To-do list, kartu tool call + subagent, tombol setuju/tolak izin, tombol stop
+- [x] Link download file hasil
 
 Sisa Tahap 2:
 - [ ] Langkah 18–19: tes alur bisnis dan keamanan
@@ -331,3 +331,18 @@ Milestone 8 (human-in-the-loop):
   - DeepSeek: jawaban mengalir 4 potongan dalam 1,6 detik; izin `write_file /memories/profil.md` → reload → setujui → "Sudah kucatat…"; esai dihentikan di ±61 karakter, state server ikut bersih, pesan berikutnya jalan. Token tercatat: done 7.594, interrupted 15.346, done 7.827, cancelled 7.821, done 8.516 (input).
 - Tes: 18 unit test protokol baru (total 156, unit test stream lama dihapus) + 23 tes DB endpoint (total 38). Ruff bersih.
 - Belum: npm memblokir skrip install `esbuild` (dipakai Vite) — dicek di M13b. Tetap 1 worker, belum ada rate limit login.
+
+### 2026-11-29 — Milestone 13b (UI React) selesai
+- `ui/src/`: `App.tsx` (cek login, daftar thread, alamat `#/t/<id>`), `Login.tsx`, `Chat.tsx` (`useStream`, to-do, file, tombol kirim/stop), `ToolCard.tsx` (kartu tool + subagent), `Approval.tsx` (setujui / tolak + alasan), `Markdown.tsx`, `api.ts`.
+- npm baru (diizinkan): `react-markdown` 10.1.0, `remark-gfm` 4.0.1, dev: `@vitejs/plugin-react` 5.2.0 (versi 6 butuh Vite 8), `@types/react` + `@types/react-dom` 19.3.0. Versi dipatok persis. Skrip install `esbuild`/`fsevents` tetap diblokir npm, tapi binary esbuild untuk Mac sudah ikut terpasang, jadi build jalan.
+- FastAPI menyajikan `ui/dist` di `/` kalau sudah di-build (`make ui`); tanpa build, server tetap jalan sebagai API saja. 2 unit test baru: file UI tersaji dan route API tetap menang.
+- Keamanan: HTML mentah dari model tidak dirender, link `javascript:` dibuang (bawaan `react-markdown`), link luar dibuka di tab baru dengan `noopener`. Download lewat `Content-Disposition: attachment` + `nosniff`.
+- Isi subagent baru di-subscribe saat kartunya dibuka (hemat koneksi kalau ada banyak subagent).
+- Dicoba di browser dengan DeepSeek (akun percobaan di DB tes):
+  - to-do → `web_search` → `write_file` → jawaban Markdown + link, daftar thread dan "File (1)" muncul, download 374 byte dengan nama `gayo.md`.
+  - Minta diingat → kartu izin (isi file terlihat, kolom pesan terkunci) → reload halaman → kartu masih ada → Setujui → "Sudah kusimpan".
+  - 5 subagent paralel, isi live terlihat (tool yang sedang dipakai) → Stop → 3 kartu "berhenti", 2 "selesai", state server bersih, pesan berikutnya dijawab "Siap."
+  - Lebar HP 375px: tanpa scroll ke samping, sidebar jadi laci. Logout → kembali ke halaman login, `/auth/me` 401.
+  - Skrip cek SDK lewat proxy Vite (mode dev): semua lolos, SSE tidak tertahan proxy.
+- Tes: unit 158 lolos, DB 38 lolos, `tsc` bersih, ruff bersih.
+- Belum: belum ada tes otomatis untuk komponen React (dicek manual + skrip SDK). Ganti password sendiri dan hapus thread belum ada di UI.

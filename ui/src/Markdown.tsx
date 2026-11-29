@@ -16,6 +16,12 @@ export function Markdown({ text, fileHref }: Props) {
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
+          // Bungkus tabel supaya bisa diberi sudut membulat dan digeser ke samping di layar sempit.
+          table: ({ node: _node, ...props }) => (
+            <div className="table-wrap">
+              <table {...props} />
+            </div>
+          ),
           a: ({ node: _node, href, ...props }) => {
             const download = href ? fileHref?.(href) : null;
             if (download) return <a {...props} href={download} download className="file-link" />;

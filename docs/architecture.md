@@ -56,32 +56,17 @@ Konsekuensi pilihan A:
 
 ## 4. Gambaran komponen
 
-```mermaid
-flowchart TB
-    U["User (browser)"] --> UI["UI React<br/>useStream"]
-    UI -->|"HTTPS + SSE"| API["FastAPI server/<br/>login · thread · chat · file"]
-    API -.->|"belum"| PAY["Cek kuota + payment gateway<br/>Langkah 14–15"]
-    API -->|"astream_events v3<br/>+ context user_id"| AG["Deep agent<br/>agent.py"]
+Dua gambar, dibaca dari atas ke bawah. Kotak garis putus-putus artinya belum dibuat.
 
-    AG --> P["System prompt<br/>instructions.md + profil.md"]
-    AG --> MW["Middleware<br/>to-do · tanggal hari ini<br/>batas: web_search 10 · task 3 · model 30"]
-    AG --> LLM["DeepSeek API<br/>deepseek-v4-pro"]
-    AG --> T["Tools<br/>web_search · fetch_url<br/>+ bawaan: file · write_todos · task"]
-    AG --> SA["Subagent<br/>general-purpose (bawaan)"]
-    AG --> PERM["Izin file<br/>.env ditolak · /skills/ hanya-baca<br/>tulis /memories/ minta izin user"]
+**Gambar 1: sistem utuh**
 
-    PERM --> BE["CompositeBackend"]
-    BE --> ST["StateBackend<br/>workspace per thread"]
-    BE --> MEM["StoreBackend /memories/<br/>per user"]
-    BE --> SK["FilesystemBackend /skills/<br/>hanya-baca"]
-    BE -.->|"belum (T3)"| SB["Sandbox container<br/>execute"]
+![Arsitektur my-agent: sistem utuh](diagrams/arsitektur-sistem.svg)
 
-    AG -.->|"trace"| LS["LangSmith"]
-    API --> DB[("Postgres<br/>checkpoint · store · users<br/>sessions · threads · usage_events")]
-    AG -.->|"checkpointer + store"| DB
-```
+**Gambar 2: isi deep agent**
 
-Garis putus-putus berlabel "belum" artinya komponennya belum dibuat.
+![Arsitektur my-agent: isi deep agent](diagrams/arsitektur-agent.svg)
+
+Versi HTML (bisa dibuka di browser): [`diagrams/arsitektur-sistem.html`](diagrams/arsitektur-sistem.html) dan [`diagrams/arsitektur-agent.html`](diagrams/arsitektur-agent.html). Dibuat dengan skill `diagram-design`; kalau komponen berubah, perbarui HTML-nya lalu ekspor ulang SVG-nya.
 
 ## 5. Alur satu permintaan
 

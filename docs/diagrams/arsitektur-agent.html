@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>my-agent: isi deep agent</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:  #f3f7ff;
+      --color-ink:    #172137;
+      --color-muted:  #455066;
+      --font-sans:    'Inter Variable', 'Inter', system-ui, sans-serif;
+      --font-serif:   'Instrument Serif', 'Noto Serif', serif;
+      --font-mono:    'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin-bottom: 1.5rem;
+    }
+    .note { margin-top: 1rem; font-size: 0.85rem; color: var(--color-muted); }
+    .note a { color: #1d4ce9; }
+    svg { width: 100%; min-width: 960px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Architecture · gambar 2 dari 2</p>
+    <h1>my-agent: isi deep agent</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 540" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="arsitektur-agent-title arsitektur-agent-desc">
+        <title id="arsitektur-agent-title">my-agent: isi deep agent</title>
+        <desc id="arsitektur-agent-desc">Isi deep agent my-agent: system prompt, middleware, izin file, tools, dan subagent; akses file lewat izin lalu CompositeBackend ke workspace per thread, memory per user, dan skills hanya-baca.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#455066"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1d4ce9"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#455066"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f3f7ff"/>
+<!-- panah dulu, lalu label, lalu kotak -->
+<path d="M 372,96 V 104 Q 372,112 364,112 H 128 Q 120,112 120,120 V 144" fill="none" stroke="#455066" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 428,96 V 116 Q 428,124 420,124 H 308 Q 300,124 300,132 V 144" fill="none" stroke="#455066" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 480,96 V 144" fill="none" stroke="#455066" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 532,96 V 116 Q 532,124 540,124 H 652 Q 660,124 660,132 V 144" fill="none" stroke="#455066" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 588,96 V 104 Q 588,112 596,112 H 832 Q 840,112 840,120 V 144" fill="none" stroke="#455066" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 480,224 V 264" fill="none" stroke="#455066" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 408,320 V 328 Q 408,336 400,336 H 152 Q 144,336 144,344 V 368" fill="none" stroke="#455066" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 456,320 V 340 Q 456,348 448,348 H 376 Q 368,348 368,356 V 368" fill="none" stroke="#455066" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 504,320 V 340 Q 504,348 512,348 H 584 Q 592,348 592,356 V 368" fill="none" stroke="#455066" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 552,320 V 328 Q 552,336 560,336 H 808 Q 816,336 816,344 V 368" fill="none" stroke="#455066" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+<rect x="488" y="238" width="60" height="12" rx="2" fill="#f3f7ff"/>
+<text x="518" y="247" fill="#60697b" font-size="8" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">LOLOS IZIN</text>
+<rect x="320" y="40" width="320" height="56" rx="6" fill="#f3f7ff"/>
+<rect x="320" y="40" width="320" height="56" rx="6" fill="rgba(29,76,233,0.08)" stroke="#1d4ce9" stroke-width="1"/>
+<rect x="328" y="46" width="32" height="12" rx="2" fill="transparent" stroke="rgba(29,76,233,0.5)" stroke-width="0.8"/>
+<text x="344" y="55" fill="#1d4ce9" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">AGENT</text>
+<text x="480" y="75" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">Deep agent</text>
+<text x="480" y="91" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">agent.py · create_deep_agent</text>
+<rect x="40" y="144" width="160" height="80" rx="6" fill="#f3f7ff"/>
+<rect x="40" y="144" width="160" height="80" rx="6" fill="#ffffff" stroke="#172137" stroke-width="1"/>
+<rect x="48" y="150" width="36" height="12" rx="2" fill="transparent" stroke="rgba(23,33,55,0.4)" stroke-width="0.8"/>
+<text x="66" y="159" fill="#172137" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">PROMPT</text>
+<text x="120" y="185" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">System prompt</text>
+<text x="120" y="201" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">instructions.md</text>
+<text x="120" y="213" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">+ /memories/profil.md</text>
+<rect x="220" y="144" width="160" height="80" rx="6" fill="#f3f7ff"/>
+<rect x="220" y="144" width="160" height="80" rx="6" fill="#ffffff" stroke="#172137" stroke-width="1"/>
+<rect x="228" y="150" width="28" height="12" rx="2" fill="transparent" stroke="rgba(23,33,55,0.4)" stroke-width="0.8"/>
+<text x="242" y="159" fill="#172137" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">MW</text>
+<text x="300" y="179" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">Middleware</text>
+<text x="300" y="195" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">to-do · tanggal hari ini</text>
+<text x="300" y="207" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">batas: web_search 10</text>
+<text x="300" y="219" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">task 3 · model 30</text>
+<rect x="400" y="144" width="160" height="80" rx="6" fill="#f3f7ff"/>
+<rect x="400" y="144" width="160" height="80" rx="6" fill="rgba(29,76,233,0.05)" stroke="rgba(29,76,233,0.5)" stroke-width="1" stroke-dasharray="4,4"/>
+<rect x="408" y="150" width="28" height="12" rx="2" fill="transparent" stroke="rgba(29,76,233,0.4)" stroke-width="0.8"/>
+<text x="422" y="159" fill="#1d4ce9" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">IZIN</text>
+<text x="480" y="179" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">Izin file</text>
+<text x="480" y="195" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">.env → ditolak</text>
+<text x="480" y="207" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">/skills/ → hanya-baca</text>
+<text x="480" y="219" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">/memories/ → minta izin</text>
+<rect x="580" y="144" width="160" height="80" rx="6" fill="#f3f7ff"/>
+<rect x="580" y="144" width="160" height="80" rx="6" fill="#ffffff" stroke="#172137" stroke-width="1"/>
+<rect x="588" y="150" width="32" height="12" rx="2" fill="transparent" stroke="rgba(23,33,55,0.4)" stroke-width="0.8"/>
+<text x="604" y="159" fill="#172137" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">TOOLS</text>
+<text x="660" y="179" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">Tools</text>
+<text x="660" y="195" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">web_search · fetch_url</text>
+<text x="660" y="207" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">+ file bawaan</text>
+<text x="660" y="219" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">write_todos · task</text>
+<rect x="760" y="144" width="160" height="80" rx="6" fill="#f3f7ff"/>
+<rect x="760" y="144" width="160" height="80" rx="6" fill="#ffffff" stroke="#172137" stroke-width="1"/>
+<rect x="768" y="150" width="28" height="12" rx="2" fill="transparent" stroke="rgba(23,33,55,0.4)" stroke-width="0.8"/>
+<text x="782" y="159" fill="#172137" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">SUB</text>
+<text x="840" y="185" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">Subagent</text>
+<text x="840" y="201" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">general-purpose</text>
+<text x="840" y="213" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">bawaan · model sama</text>
+<rect x="360" y="264" width="240" height="56" rx="6" fill="#f3f7ff"/>
+<rect x="360" y="264" width="240" height="56" rx="6" fill="#ffffff" stroke="#172137" stroke-width="1"/>
+<rect x="368" y="270" width="36" height="12" rx="2" fill="transparent" stroke="rgba(23,33,55,0.4)" stroke-width="0.8"/>
+<text x="386" y="279" fill="#172137" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">ROUTER</text>
+<text x="480" y="299" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">CompositeBackend</text>
+<text x="480" y="315" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">pilih tempat simpan dari path</text>
+<rect x="44" y="368" width="200" height="64" rx="6" fill="#f3f7ff"/>
+<rect x="44" y="368" width="200" height="64" rx="6" fill="rgba(23,33,55,0.05)" stroke="#455066" stroke-width="1"/>
+<rect x="52" y="374" width="32" height="12" rx="2" fill="transparent" stroke="rgba(69,80,102,0.5)" stroke-width="0.8"/>
+<text x="68" y="383" fill="#455066" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">STATE</text>
+<text x="144" y="401" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">Workspace</text>
+<text x="144" y="417" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">StateBackend · /</text>
+<text x="144" y="429" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">per thread</text>
+<rect x="268" y="368" width="200" height="64" rx="6" fill="#f3f7ff"/>
+<rect x="268" y="368" width="200" height="64" rx="6" fill="rgba(23,33,55,0.05)" stroke="#455066" stroke-width="1"/>
+<rect x="276" y="374" width="32" height="12" rx="2" fill="transparent" stroke="rgba(69,80,102,0.5)" stroke-width="0.8"/>
+<text x="292" y="383" fill="#455066" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">STORE</text>
+<text x="368" y="401" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">Memory</text>
+<text x="368" y="417" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">StoreBackend · /memories/</text>
+<text x="368" y="429" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">per user, di Postgres</text>
+<rect x="492" y="368" width="200" height="64" rx="6" fill="#f3f7ff"/>
+<rect x="492" y="368" width="200" height="64" rx="6" fill="rgba(23,33,55,0.05)" stroke="#455066" stroke-width="1"/>
+<rect x="500" y="374" width="28" height="12" rx="2" fill="transparent" stroke="rgba(69,80,102,0.5)" stroke-width="0.8"/>
+<text x="514" y="383" fill="#455066" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">FS</text>
+<text x="592" y="401" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">Skills</text>
+<text x="592" y="417" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">FilesystemBackend · /skills/</text>
+<text x="592" y="429" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">folder skills/ di repo</text>
+<rect x="716" y="368" width="200" height="64" rx="6" fill="#f3f7ff"/>
+<rect x="716" y="368" width="200" height="64" rx="6" fill="rgba(23,33,55,0.02)" stroke="rgba(23,33,55,0.2)" stroke-width="1" stroke-dasharray="4,3"/>
+<rect x="724" y="374" width="28" height="12" rx="2" fill="transparent" stroke="rgba(23,33,55,0.2)" stroke-width="0.8"/>
+<text x="738" y="383" fill="#60697b" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">T3</text>
+<text x="816" y="407" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">Sandbox</text>
+<text x="816" y="423" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">execute · belum dibuat</text>
+<line x1="40" y1="468" x2="920" y2="468" stroke="rgba(23,33,55,0.1)" stroke-width="0.8"/>
+<text x="40" y="484" fill="#455066" font-size="8" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGENDA</text>
+<rect x="40" y="496" width="14" height="10" rx="2" fill="rgba(29,76,233,0.08)" stroke="#1d4ce9" stroke-width="1"/>
+<text x="60" y="504" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Fokus</text>
+<rect x="114" y="496" width="14" height="10" rx="2" fill="#ffffff" stroke="#172137" stroke-width="1"/>
+<text x="134" y="504" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Komponen agent</text>
+<rect x="233" y="496" width="14" height="10" rx="2" fill="rgba(29,76,233,0.05)" stroke="rgba(29,76,233,0.5)" stroke-width="1" stroke-dasharray="4,4"/>
+<text x="253" y="504" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Aturan izin</text>
+<rect x="337" y="496" width="14" height="10" rx="2" fill="rgba(23,33,55,0.05)" stroke="#455066" stroke-width="1"/>
+<text x="357" y="504" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Tempat simpan file</text>
+<rect x="477" y="496" width="14" height="10" rx="2" fill="rgba(23,33,55,0.02)" stroke="rgba(23,33,55,0.2)" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="497" y="504" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Belum dibuat</text>
+      </svg>
+    </div>
+    <p class="note">Kembali ke <a href="arsitektur-sistem.html">gambar 1</a> (sistem utuh).</p>
+  </div>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>my-agent: sistem utuh</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:  #f3f7ff;
+      --color-ink:    #172137;
+      --color-muted:  #455066;
+      --font-sans:    'Inter Variable', 'Inter', system-ui, sans-serif;
+      --font-serif:   'Instrument Serif', 'Noto Serif', serif;
+      --font-mono:    'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin-bottom: 1.5rem;
+    }
+    .note { margin-top: 1rem; font-size: 0.85rem; color: var(--color-muted); }
+    .note a { color: #1d4ce9; }
+    svg { width: 100%; min-width: 960px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Architecture · gambar 1 dari 2</p>
+    <h1>my-agent: sistem utuh</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="arsitektur-sistem-title arsitektur-sistem-desc">
+        <title id="arsitektur-sistem-title">my-agent: sistem utuh</title>
+        <desc id="arsitektur-sistem-desc">Arsitektur my-agent: browser ke UI React, lalu FastAPI yang menjalankan deep agent; agent memanggil DeepSeek, menyimpan state dan memory di Postgres, dan mengirim trace ke LangSmith.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#455066"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1d4ce9"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#455066"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f3f7ff"/>
+<!-- panah dulu, lalu label, lalu kotak -->
+<path d="M 480,96 V 136" fill="none" stroke="#455066" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 480,192 V 232" fill="none" stroke="#455066" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 480,288 V 328" fill="none" stroke="#1d4ce9" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<path d="M 480,384 V 424" fill="none" stroke="#455066" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 400,260 H 296" fill="none" stroke="#455066" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 400,356 H 296" fill="none" stroke="#455066" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 560,260 H 664" fill="none" stroke="#455066" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+<path d="M 560,356 H 664" fill="none" stroke="#455066" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+<rect x="488" y="206" width="64" height="12" rx="2" fill="#f3f7ff"/>
+<text x="520" y="215" fill="#60697b" font-size="8" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">HTTPS + SSE</text>
+<rect x="488" y="302" width="72" height="12" rx="2" fill="#f3f7ff"/>
+<text x="524" y="311" fill="#1d4ce9" font-size="8" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">RUN + USER_ID</text>
+<rect x="488" y="398" width="72" height="12" rx="2" fill="#f3f7ff"/>
+<text x="524" y="407" fill="#60697b" font-size="8" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">PANGGIL MODEL</text>
+<rect x="320" y="240" width="56" height="12" rx="2" fill="#f3f7ff"/>
+<text x="348" y="249" fill="#60697b" font-size="8" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">DATA AKUN</text>
+<rect x="312" y="336" width="72" height="12" rx="2" fill="#f3f7ff"/>
+<text x="348" y="345" fill="#60697b" font-size="8" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">STATE+MEMORY</text>
+<rect x="576" y="240" width="72" height="12" rx="2" fill="#f3f7ff"/>
+<text x="612" y="249" fill="#60697b" font-size="8" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">BELUM DIBUAT</text>
+<rect x="596" y="336" width="32" height="12" rx="2" fill="#f3f7ff"/>
+<text x="612" y="345" fill="#60697b" font-size="8" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">TRACE</text>
+<rect x="400" y="40" width="160" height="56" rx="6" fill="#f3f7ff"/>
+<rect x="400" y="40" width="160" height="56" rx="6" fill="rgba(69,80,102,0.1)" stroke="#60697b" stroke-width="1"/>
+<rect x="408" y="46" width="28" height="12" rx="2" fill="transparent" stroke="rgba(69,80,102,0.4)" stroke-width="0.8"/>
+<text x="422" y="55" fill="#60697b" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">USER</text>
+<text x="480" y="75" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">User</text>
+<text x="480" y="91" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">browser</text>
+<rect x="400" y="136" width="160" height="56" rx="6" fill="#f3f7ff"/>
+<rect x="400" y="136" width="160" height="56" rx="6" fill="#ffffff" stroke="#172137" stroke-width="1"/>
+<rect x="408" y="142" width="28" height="12" rx="2" fill="transparent" stroke="rgba(23,33,55,0.4)" stroke-width="0.8"/>
+<text x="422" y="151" fill="#172137" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">UI</text>
+<text x="480" y="171" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">UI React</text>
+<text x="480" y="187" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">ui/ · useStream</text>
+<rect x="400" y="232" width="160" height="56" rx="6" fill="#f3f7ff"/>
+<rect x="400" y="232" width="160" height="56" rx="6" fill="#ffffff" stroke="#172137" stroke-width="1"/>
+<rect x="408" y="238" width="28" height="12" rx="2" fill="transparent" stroke="rgba(23,33,55,0.4)" stroke-width="0.8"/>
+<text x="422" y="247" fill="#172137" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">API</text>
+<text x="480" y="267" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">FastAPI</text>
+<text x="480" y="283" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">login · chat · file</text>
+<rect x="400" y="328" width="160" height="56" rx="6" fill="#f3f7ff"/>
+<rect x="400" y="328" width="160" height="56" rx="6" fill="rgba(29,76,233,0.08)" stroke="#1d4ce9" stroke-width="1"/>
+<rect x="408" y="334" width="32" height="12" rx="2" fill="transparent" stroke="rgba(29,76,233,0.5)" stroke-width="0.8"/>
+<text x="424" y="343" fill="#1d4ce9" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">AGENT</text>
+<text x="480" y="363" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">Deep agent</text>
+<text x="480" y="379" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">agent.py · isi: gambar 2</text>
+<rect x="400" y="424" width="160" height="56" rx="6" fill="#f3f7ff"/>
+<rect x="400" y="424" width="160" height="56" rx="6" fill="rgba(23,33,55,0.03)" stroke="rgba(23,33,55,0.3)" stroke-width="1"/>
+<rect x="408" y="430" width="28" height="12" rx="2" fill="transparent" stroke="rgba(23,33,55,0.22)" stroke-width="0.8"/>
+<text x="422" y="439" fill="#60697b" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">LLM</text>
+<text x="480" y="459" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">DeepSeek API</text>
+<text x="480" y="475" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">deepseek-v4-pro</text>
+<rect x="136" y="228" width="160" height="160" rx="6" fill="#f3f7ff"/>
+<rect x="136" y="228" width="160" height="160" rx="6" fill="rgba(23,33,55,0.05)" stroke="#455066" stroke-width="1"/>
+<rect x="144" y="234" width="28" height="12" rx="2" fill="transparent" stroke="rgba(69,80,102,0.5)" stroke-width="0.8"/>
+<text x="158" y="243" fill="#455066" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">DB</text>
+<text x="216" y="303" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">Postgres</text>
+<text x="216" y="319" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">checkpoint · store</text>
+<text x="216" y="331" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">users · sessions</text>
+<text x="216" y="343" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">threads · usage_events</text>
+<rect x="664" y="232" width="160" height="56" rx="6" fill="#f3f7ff"/>
+<rect x="664" y="232" width="160" height="56" rx="6" fill="rgba(23,33,55,0.02)" stroke="rgba(23,33,55,0.2)" stroke-width="1" stroke-dasharray="4,3"/>
+<rect x="672" y="238" width="32" height="12" rx="2" fill="transparent" stroke="rgba(23,33,55,0.2)" stroke-width="0.8"/>
+<text x="688" y="247" fill="#60697b" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">NANTI</text>
+<text x="744" y="267" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">Kuota &amp; pembayaran</text>
+<text x="744" y="283" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">Langkah 14–15</text>
+<rect x="664" y="328" width="160" height="56" rx="6" fill="#f3f7ff"/>
+<rect x="664" y="328" width="160" height="56" rx="6" fill="rgba(23,33,55,0.03)" stroke="rgba(23,33,55,0.3)" stroke-width="1"/>
+<rect x="672" y="334" width="28" height="12" rx="2" fill="transparent" stroke="rgba(23,33,55,0.22)" stroke-width="0.8"/>
+<text x="686" y="343" fill="#60697b" font-size="7" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">OBS</text>
+<text x="744" y="363" fill="#172137" font-size="12" font-weight="600" font-family="'Inter Variable', 'Inter', system-ui, sans-serif" text-anchor="middle">LangSmith</text>
+<text x="744" y="379" fill="#455066" font-size="9" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" text-anchor="middle">trace tiap run</text>
+<line x1="40" y1="520" x2="920" y2="520" stroke="rgba(23,33,55,0.1)" stroke-width="0.8"/>
+<text x="40" y="536" fill="#455066" font-size="8" font-family="'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGENDA</text>
+<rect x="40" y="548" width="14" height="10" rx="2" fill="rgba(29,76,233,0.08)" stroke="#1d4ce9" stroke-width="1"/>
+<text x="60" y="556" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Fokus</text>
+<rect x="114" y="548" width="14" height="10" rx="2" fill="#ffffff" stroke="#172137" stroke-width="1"/>
+<text x="134" y="556" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Komponen kita</text>
+<rect x="228" y="548" width="14" height="10" rx="2" fill="rgba(23,33,55,0.05)" stroke="#455066" stroke-width="1"/>
+<text x="248" y="556" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Penyimpanan</text>
+<rect x="332" y="548" width="14" height="10" rx="2" fill="rgba(23,33,55,0.03)" stroke="rgba(23,33,55,0.3)" stroke-width="1"/>
+<text x="352" y="556" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Layanan luar</text>
+<rect x="441" y="548" width="14" height="10" rx="2" fill="rgba(69,80,102,0.1)" stroke="#60697b" stroke-width="1"/>
+<text x="461" y="556" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Pengguna</text>
+<rect x="530" y="548" width="14" height="10" rx="2" fill="rgba(23,33,55,0.02)" stroke="rgba(23,33,55,0.2)" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="550" y="556" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Belum dibuat</text>
+<path d="M 639,553 H 667" fill="none" stroke="#1d4ce9" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<text x="675" y="556" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Alur utama</text>
+<path d="M 754,553 H 782" fill="none" stroke="#455066" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+<text x="790" y="556" fill="#455066" font-size="8.5" font-family="'Inter Variable', 'Inter', system-ui, sans-serif">Async / belum</text>
+      </svg>
+    </div>
+    <p class="note">Isi kotak Deep agent ada di <a href="arsitektur-agent.html">gambar 2</a>.</p>
+  </div>
+</body>
+</html>
